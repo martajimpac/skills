@@ -2,12 +2,6 @@
 
 **Estado:** Borrador <!-- Borrador | En revisión | Aprobada -->
 
-<!-- PARA LA PERSONA
-Copia esta plantilla como SPEC.md en una carpeta de la funcionalidad.
-Pide al agente que la complete contigo usando MOBILE_GUIDELINES.md.
-SPEC.md define qué debe cumplirse; PLAN.md desarrolla cómo implementarlo;
-TASKS.md organiza los pasos de ejecución.
--->
 
 <!-- PARA EL AGENTE
 - Lee las instrucciones del proyecto y MOBILE_GUIDELINES.md. Inspecciona el

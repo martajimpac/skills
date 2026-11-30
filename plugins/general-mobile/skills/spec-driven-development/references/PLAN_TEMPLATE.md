@@ -4,12 +4,6 @@
 **Versión de la spec revisada:** [commit, versión o fecha que permita identificarla]
 **Estado:** Borrador <!-- Borrador | En revisión | Aprobado -->
 
-<!-- PARA LA PERSONA
-Copia esta plantilla como PLAN.md junto a la SPEC.md aprobada.
-Este documento define la solución técnica. Una vez revisado, el agente puede
-derivar TASKS.md con tareas, dependencias y comprobaciones.
--->
-
 <!-- PARA EL AGENTE
 - Lee la SPEC.md aprobada, las instrucciones del proyecto y MOBILE_GUIDELINES.md.
   Si falta un documento necesario o la spec no está aprobada, indícalo antes de avanzar.
