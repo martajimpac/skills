@@ -104,6 +104,85 @@ function Get-GitRepositoryRoot([string[]]$Candidates) {
     return $null
 }
 
+
+function Get-IASRepositoryRoot([string]$RepositoryPath) {
+    # repositoryPath debe apuntar al clon Git del marketplace, no necesariamente
+    # a la carpeta de datos ~/.ias. Si se configuró ~/.ias por error, probamos
+    # el clon habitual ~/skills, siempre validando su estructura.
+    $candidates = @()
+    if (-not [string]::IsNullOrWhiteSpace($RepositoryPath)) {
+        $candidates += $RepositoryPath
+    }
+    $homeSkills = Join-Path $HOME "skills"
+    if (-not ($candidates -contains $homeSkills)) { $candidates += $homeSkills }
+
+    foreach ($candidate in $candidates) {
+        $root = Get-GitRepositoryRoot -Candidates @($candidate)
+        if (-not $root) { continue }
+        $pluginsDir = Join-Path $root "plugins"
+        $marketplaceFile = Join-Path $root ".claude-plugin\marketplace.json"
+        if ((Test-Path -LiteralPath $pluginsDir -PathType Container) -and
+            (Test-Path -LiteralPath $marketplaceFile -PathType Leaf)) {
+            return $root
+        }
+    }
+    return $null
+}
+
+function Get-DirectoryFingerprint([string]$Path) {
+    if (-not (Test-Path -LiteralPath $Path -PathType Container)) { return $null }
+    $root = [IO.Path]::GetFullPath($Path).TrimEnd([IO.Path]::DirectorySeparatorChar, [IO.Path]::AltDirectorySeparatorChar)
+    $builder = New-Object System.Text.StringBuilder
+    $files = @(Get-ChildItem -LiteralPath $root -File -Recurse -Force -ErrorAction SilentlyContinue |
+        Where-Object {
+            $relative = $_.FullName.Substring($root.Length).TrimStart([char[]]@([char]92, [char]47)).Replace('\', '/')
+            $relative -notmatch '(^|/)\.claude-plugin/plugin\.json$'
+        } | Sort-Object FullName)
+    foreach ($file in $files) {
+        $relative = $file.FullName.Substring($root.Length).TrimStart([char[]]@([char]92, [char]47)).Replace('\', '/')
+        $fileHash = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash
+        [void]$builder.Append($relative).Append('|').Append($fileHash).Append("`n")
+    }
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try {
+        $bytes = [Text.Encoding]::UTF8.GetBytes($builder.ToString())
+        return ([BitConverter]::ToString($sha.ComputeHash($bytes))).Replace('-', '').ToLowerInvariant()
+    } finally { $sha.Dispose() }
+}
+
+function Sync-LocalPluginSkillsToRepository([string]$LocalPluginsPath, [string]$RepoRoot, $Config) {
+    if (-not $RepoRoot -or -not (Test-Path -LiteralPath $LocalPluginsPath -PathType Container)) { return }
+    $repoPlugins = Join-Path $RepoRoot "plugins"
+    if (-not (Test-Path -LiteralPath $repoPlugins -PathType Container)) { return }
+    $ignored = Get-IgnoredNames -Config $Config
+
+    foreach ($localPlugin in Get-ChildItem -LiteralPath $LocalPluginsPath -Directory -ErrorAction SilentlyContinue) {
+        $repoPlugin = Join-Path $repoPlugins $localPlugin.Name
+        if (-not (Test-Path -LiteralPath $repoPlugin -PathType Container)) { continue }
+        $localSkills = Join-Path $localPlugin.FullName "skills"
+        if (-not (Test-Path -LiteralPath $localSkills -PathType Container)) { continue }
+
+        foreach ($localSkill in Get-ChildItem -LiteralPath $localSkills -Directory -ErrorAction SilentlyContinue) {
+            if (-not (Test-Path -LiteralPath (Join-Path $localSkill.FullName "SKILL.md") -PathType Leaf)) { continue }
+            if ($ignored.ContainsKey($localSkill.Name.ToLowerInvariant())) { continue }
+
+            $repoSkill = Join-Path $repoPlugin "skills\$($localSkill.Name)"
+            $localFull = [IO.Path]::GetFullPath($localSkill.FullName).TrimEnd('\')
+            $repoFull = [IO.Path]::GetFullPath($repoSkill).TrimEnd('\')
+            if ($localFull -ieq $repoFull) { continue }
+
+            $localHash = Get-DirectoryFingerprint -Path $localSkill.FullName
+            $repoHash = Get-DirectoryFingerprint -Path $repoSkill
+            if ($localHash -ne $repoHash) {
+                Copy-SkillSafely -Source $localSkill.FullName -Destination $repoSkill -WhatIf ([bool]$Config.dryRun)
+                if (-not $Config.dryRun) {
+                    Say "Skill local sincronizada al repositorio: plugins/$($localPlugin.Name)/skills/$($localSkill.Name)" "Green"
+                }
+            }
+        }
+    }
+}
+
 function Get-RelativeGitPath([string]$Root, [string]$Path) {
     $rootFull = [IO.Path]::GetFullPath($Root).TrimEnd([IO.Path]::DirectorySeparatorChar, [IO.Path]::AltDirectorySeparatorChar)
     $pathFull = [IO.Path]::GetFullPath($Path)
@@ -192,45 +271,86 @@ function Sync-UpdatedSkillsToRepository($Config, [object[]]$UpdatedSkills, [stri
 }
 
 function Invoke-AutomaticPluginVersionBumps($Config, [string]$PluginsPath) {
-    $candidateRoots = @()
-    if ($Config.repositoryPath) { $candidateRoots += [string]$Config.repositoryPath }
-    $repoRoot = Get-GitRepositoryRoot -Candidates $candidateRoots
+    $repoRoot = Get-IASRepositoryRoot -RepositoryPath ([string]$Config.repositoryPath)
     if (-not $repoRoot) {
-        Say "No se detectó un repositorio Git. No se actualizarán versiones de plugins; configura repositoryPath en config.json o ejecuta ias update desde el repositorio." "Yellow"
+        Say "No se detectó un repositorio Git válido. No se actualizarán versiones; revisa repositoryPath en config.json." "Yellow"
         return
     }
 
     $repoPlugins = Join-Path $repoRoot "plugins"
-    if (-not (Test-Path -LiteralPath $repoPlugins -PathType Container)) {
-        # Si pluginsPath está dentro del repositorio, se utiliza esa ruta.
-        $relativePlugins = Get-RelativeGitPath -Root $repoRoot -Path $PluginsPath
-        if ($relativePlugins) { $repoPlugins = $PluginsPath }
-    }
     $relativePluginRoot = Get-RelativeGitPath -Root $repoRoot -Path $repoPlugins
-    if (-not $relativePluginRoot) {
-        Say "La carpeta de plugins no está dentro del repositorio Git detectado. No se pueden mapear cambios a plugins." "Yellow"
+    if (-not $relativePluginRoot -or -not (Test-Path -LiteralPath $repoPlugins -PathType Container)) {
+        Say "El repositorio no contiene una carpeta plugins válida. No se pueden calcular versiones." "Yellow"
         return
     }
-    $prefix = $relativePluginRoot.TrimEnd('/') + '/'
+
+    # Cambios sin commit (incluidos archivos nuevos) y cambios detectados por
+    # huella de contenido desde la última ejecución de IAS.
     $changedFiles = @(Get-GitChangedFiles -RepoRoot $repoRoot)
-    # Los cambios exclusivamente de metadatos no provocan otro incremento.
-    $contentFiles = @($changedFiles | Where-Object {
-        $_ -notmatch '(^|/)\.claude-plugin/plugin\.json$' -and
-        $_ -notmatch '^\.claude-plugin/marketplace\.json$'
-    })
+    $prefix = $relativePluginRoot.TrimEnd('/') + '/'
     $pluginNames = @((Get-ChildItem -LiteralPath $repoPlugins -Directory | Select-Object -ExpandProperty Name))
     $changedPlugins = @()
-    foreach ($file in $contentFiles) {
-        if ($file.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) {
+
+    foreach ($file in $changedFiles) {
+        if ($file -notmatch '(^|/)\.claude-plugin/plugin\.json$' -and
+            $file -notmatch '^\.claude-plugin/marketplace\.json$' -and
+            $file.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) {
             $remainder = $file.Substring($prefix.Length)
             $pluginName = ($remainder -split '/', 2)[0]
             if ($pluginName -in $pluginNames) { $changedPlugins += $pluginName }
         }
     }
+
+    # El estado de IAS permite detectar cambios incluso si el usuario hizo
+    # commit antes de ejecutar ias update.
+    $stateDir = Join-Path $Root "state"
+    $statePath = Join-Path $stateDir "plugin-content-hashes.json"
+    $previousHashes = @{}
+    if (Test-Path -LiteralPath $statePath -PathType Leaf) {
+        try {
+            $saved = Get-Content -LiteralPath $statePath -Raw | ConvertFrom-Json
+            foreach ($property in $saved.PSObject.Properties) {
+                $previousHashes[$property.Name] = [string]$property.Value
+            }
+        } catch {
+            Say "No se pudo leer el estado de versiones; se utilizará Git diff en esta ejecución." "Yellow"
+        }
+    }
+
+    $currentHashes = @{}
+    foreach ($pluginName in $pluginNames) {
+        $pluginDir = Join-Path $repoPlugins $pluginName
+        $fingerprint = Get-DirectoryFingerprint -Path $pluginDir
+        if ($fingerprint) {
+            $currentHashes[$pluginName] = $fingerprint
+            if ($previousHashes.ContainsKey($pluginName) -and
+                $previousHashes[$pluginName] -ne $fingerprint) {
+                $changedPlugins += $pluginName
+            }
+        }
+
+        # Primera ejecución: detectar Skills ya confirmadas en Git que se
+        # modificaron después del último cambio de versión de plugin.json.
+        $skillPath = "$prefix$pluginName/skills"
+        $manifestPath = "$prefix$pluginName/.claude-plugin/plugin.json"
+        try {
+            $skillCommit = @(& git -C $repoRoot log -1 --format=%ct HEAD -- $skillPath 2>$null)
+            $manifestCommit = @(& git -C $repoRoot log -1 --format=%ct HEAD -- $manifestPath 2>$null)
+            if ($LASTEXITCODE -eq 0 -and $skillCommit.Count -gt 0 -and $manifestCommit.Count -gt 0) {
+                $skillTimestamp = 0L
+                $manifestTimestamp = 0L
+                if ([long]::TryParse(([string]$skillCommit[-1]).Trim(), [ref]$skillTimestamp) -and
+                    [long]::TryParse(([string]$manifestCommit[-1]).Trim(), [ref]$manifestTimestamp) -and
+                    $skillTimestamp -gt $manifestTimestamp) {
+                    $changedPlugins += $pluginName
+                }
+            }
+        } catch { }
+    }
+
     $changedPlugins = @($changedPlugins | Sort-Object -Unique)
     if ($changedPlugins.Count -eq 0) {
-        Say "Git diff: no se detectan cambios de contenido en plugins que requieran incrementar versión." "Green"
-        return
+        Say "Versiones: no hay cambios de contenido nuevos en los plugins." "Green"
     }
 
     $marketplacePath = Join-Path $repoRoot ".claude-plugin\marketplace.json"
@@ -242,8 +362,8 @@ function Invoke-AutomaticPluginVersionBumps($Config, [string]$PluginsPath) {
         }
         try { $manifest = Get-Content -LiteralPath $pluginManifest -Raw | ConvertFrom-Json }
         catch { Say "No se pudo leer plugin.json de '$pluginName': $($_.Exception.Message)" "Yellow"; continue }
+
         $oldVersion = [string]$manifest.version
-        # Evita volver a incrementar en cada ejecución si los cambios siguen sin commit.
         $manifestRelative = Get-RelativeGitPath -Root $repoRoot -Path $pluginManifest
         $headManifest = $null
         if ($manifestRelative) {
@@ -254,25 +374,60 @@ function Invoke-AutomaticPluginVersionBumps($Config, [string]$PluginsPath) {
                 }
             } catch { $headManifest = $null }
         }
+
+        # Si IAS ya incrementó la versión pero aún no se ha hecho commit,
+        # todas las modificaciones adicionales quedan cubiertas por ese bump.
         if ($headManifest -and ([string]$headManifest.version -ne $oldVersion)) {
-            Say "'$pluginName' ya tiene una versión modificada respecto a HEAD ($([string]$headManifest.version) -> $oldVersion); no se vuelve a incrementar." "Yellow"
+            Say "'$pluginName' ya tiene una versión pendiente de publicar ($([string]$headManifest.version) -> $oldVersion); no se vuelve a incrementar." "Yellow"
             continue
         }
+
         $newVersion = Increment-PatchVersion $oldVersion
         if (-not $newVersion) {
             Say "Versión '$oldVersion' de '$pluginName' no es SemVer X.Y.Z; se omite." "Yellow"
             continue
         }
+
         $manifest.version = $newVersion
         $manifest | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath $pluginManifest -Encoding UTF8
         $names = @($pluginName)
         if ($manifest.name) { $names += [string]$manifest.name }
         $marketplaceUpdated = Update-MarketplaceVersion -MarketplacePath $marketplacePath -Names $names -NewVersion $newVersion
+
         if ($marketplaceUpdated) {
             Say "Versión automática: $pluginName $oldVersion -> $newVersion (plugin.json + marketplace.json)" "Green"
         } else {
-            Say "Versión automática: $pluginName $oldVersion -> $newVersion (plugin.json; no se encontró entrada version coincidente en marketplace.json)" "Yellow"
+            Say "Versión automática: $pluginName $oldVersion -> $newVersion; no se encontró una entrada coincidente en marketplace.json. Revisa el nombre del plugin." "Yellow"
         }
+    }
+
+    # Mantener marketplace.json alineado con plugin.json incluso si la versión
+    # del plugin ya se había cambiado manualmente o en una ejecución anterior.
+    foreach ($pluginName in $pluginNames) {
+        $pluginManifest = Join-Path $repoPlugins "$pluginName\.claude-plugin\plugin.json"
+        if (-not (Test-Path -LiteralPath $pluginManifest -PathType Leaf)) { continue }
+        try {
+            $manifestForSync = Get-Content -LiteralPath $pluginManifest -Raw | ConvertFrom-Json
+            $manifestVersion = [string]$manifestForSync.version
+            if (-not $manifestVersion) { continue }
+            $namesForSync = @($pluginName)
+            if ($manifestForSync.name) { $namesForSync += [string]$manifestForSync.name }
+            if (Update-MarketplaceVersion -MarketplacePath $marketplacePath -Names $namesForSync -NewVersion $manifestVersion) {
+                Say "marketplace.json sincronizado con plugin.json: $pluginName $manifestVersion" "Green"
+            }
+        } catch {
+            Say "No se pudo sincronizar marketplace.json para '$pluginName': $($_.Exception.Message)" "Yellow"
+        }
+    }
+
+    # Guardar las huellas después del versionado para evitar incrementos
+    # repetidos en ejecuciones sin cambios nuevos.
+    try {
+        New-Item -ItemType Directory -Path $stateDir -Force | Out-Null
+        $savedHashes = [PSCustomObject]$currentHashes
+        $savedHashes | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $statePath -Encoding UTF8
+    } catch {
+        Say "No se pudo guardar el estado de versiones de IAS: $($_.Exception.Message)" "Yellow"
     }
 }
 
@@ -487,8 +642,217 @@ function Find-AndroidSdkManager([string]$CommandName) {
     return $null
 }
 
+
+function ConvertTo-GitArgument([string]$Argument) {
+    # Escapado compatible con la convención de argumentos de Windows.
+    if ($null -eq $Argument -or $Argument.Length -eq 0) { return '""' }
+    $builder = New-Object System.Text.StringBuilder
+    [void]$builder.Append('"')
+    $slashes = 0
+    foreach ($character in $Argument.ToCharArray()) {
+        if ($character -eq [char]92) {
+            $slashes++
+            continue
+        }
+        if ($character -eq [char]34) {
+            if ($slashes -gt 0) { [void]$builder.Append(([char]92), (2 * $slashes + 1)) }
+            else { [void]$builder.Append([char]92) }
+            [void]$builder.Append([char]34)
+            $slashes = 0
+            continue
+        }
+        if ($slashes -gt 0) {
+            [void]$builder.Append(([char]92), $slashes)
+            $slashes = 0
+        }
+        [void]$builder.Append($character)
+    }
+    if ($slashes -gt 0) { [void]$builder.Append(([char]92), (2 * $slashes)) }
+    [void]$builder.Append('"')
+    return $builder.ToString()
+}
+
+function Invoke-GitNative([string]$WorkingDirectory, [string[]]$Arguments) {
+    # No ejecutar git mediante el pipeline de PowerShell: en Windows PowerShell
+    # 5.1, stderr puede convertirse en ErrorRecord y detener el script aunque
+    # Git haya terminado con código 0 (por ejemplo, avisos LF/CRLF).
+    $gitCommand = Get-Command git -CommandType Application -ErrorAction SilentlyContinue |
+        Select-Object -First 1
+    if (-not $gitCommand) {
+        return [PSCustomObject]@{ ExitCode = 9009; StdOut = ""; StdErr = "No se encuentra git.exe en PATH." }
+    }
+
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = $gitCommand.Source
+    $psi.WorkingDirectory = $WorkingDirectory
+    $psi.UseShellExecute = $false
+    $psi.RedirectStandardOutput = $true
+    $psi.RedirectStandardError = $true
+    $psi.CreateNoWindow = $true
+    $psi.Arguments = (($Arguments | ForEach-Object { ConvertTo-GitArgument ([string]$_) }) -join " ")
+
+    $process = New-Object System.Diagnostics.Process
+    $process.StartInfo = $psi
+    try {
+        $null = $process.Start()
+        $stdoutTask = $process.StandardOutput.ReadToEndAsync()
+        $stderrTask = $process.StandardError.ReadToEndAsync()
+        $process.WaitForExit()
+        $stdout = $stdoutTask.Result
+        $stderr = $stderrTask.Result
+        return [PSCustomObject]@{
+            ExitCode = $process.ExitCode
+            StdOut = [string]$stdout
+            StdErr = [string]$stderr
+        }
+    } catch {
+        return [PSCustomObject]@{ ExitCode = 1; StdOut = ""; StdErr = $_.Exception.Message }
+    } finally {
+        $process.Dispose()
+    }
+}
+
+function Write-GitOutput($Result, [string]$Context) {
+    if ($Result.StdOut) {
+        foreach ($line in ($Result.StdOut -split "`r?`n" | Where-Object { $_ })) { Write-Host $line }
+    }
+    if ($Result.StdErr) {
+        # stderr no implica fallo por sí mismo: Git puede emitir advertencias
+        # LF/CRLF y devolver código 0. Se muestran como aviso y se continúa.
+        foreach ($line in ($Result.StdErr -split "`r?`n" | Where-Object { $_ })) {
+            Say "Git aviso ($Context): $line" "Yellow"
+        }
+    }
+}
+
+function Invoke-AutomaticGitCommitPush([string]$RepoRoot) {
+    if ([string]::IsNullOrWhiteSpace($RepoRoot) -or
+        -not (Test-Path -LiteralPath (Join-Path $RepoRoot ".git"))) {
+        Say "Git automático omitido: no se ha encontrado un repositorio válido." "Yellow"
+        return
+    }
+
+    # Verificar rama e identidad antes de tocar el índice.
+    $branchResult = Invoke-GitNative -WorkingDirectory $RepoRoot -Arguments @("branch", "--show-current")
+    Write-GitOutput $branchResult "branch"
+    if ($branchResult.ExitCode -ne 0 -or [string]::IsNullOrWhiteSpace($branchResult.StdOut.Trim())) {
+        Say "Git automático omitido: no se pudo determinar la rama actual (posible HEAD detached)." "Yellow"
+        return
+    }
+    $branch = $branchResult.StdOut.Trim()
+
+    $nameResult = Invoke-GitNative -WorkingDirectory $RepoRoot -Arguments @("config", "user.name")
+    $emailResult = Invoke-GitNative -WorkingDirectory $RepoRoot -Arguments @("config", "user.email")
+    if ($nameResult.ExitCode -ne 0 -or $emailResult.ExitCode -ne 0 -or
+        [string]::IsNullOrWhiteSpace($nameResult.StdOut.Trim()) -or
+        [string]::IsNullOrWhiteSpace($emailResult.StdOut.Trim())) {
+        Say "Git automático omitido: configura git config user.name y git config user.email." "Yellow"
+        return
+    }
+
+    # Se permiten cambios staged previos. El commit se limita expresamente a
+    # plugins/ y .claude-plugin/marketplace.json, por lo que otros archivos
+    # preparados por el usuario permanecen staged y fuera del commit de IAS.
+    $stagedList = Invoke-GitNative -WorkingDirectory $RepoRoot -Arguments @("diff", "--cached", "--name-only")
+    if ($stagedList.ExitCode -ne 0) {
+        Write-GitOutput $stagedList "diff --cached --name-only"
+        Say "No se pudo consultar el índice de Git; se omite commit/push." "Yellow"
+        return
+    }
+    if (-not [string]::IsNullOrWhiteSpace($stagedList.StdOut)) {
+        $stagedManaged = @($stagedList.StdOut -split "`r?`n" | Where-Object {
+            $_ -eq "plugins" -or $_.StartsWith("plugins/") -or
+            $_ -eq ".claude-plugin/marketplace.json"
+        })
+        $stagedOther = @($stagedList.StdOut -split "`r?`n" | Where-Object {
+            $_ -and -not ($_ -eq "plugins" -or $_.StartsWith("plugins/") -or
+                $_ -eq ".claude-plugin/marketplace.json")
+        })
+        if ($stagedOther.Count -gt 0) {
+            Say "Hay otros archivos staged que no se incluirán en el commit de IAS: $($stagedOther -join ', ')" "Yellow"
+        }
+        if ($stagedManaged.Count -gt 0) {
+            Say "Se incluirán cambios staged de archivos gestionados por IAS: $($stagedManaged -join ', ')" "Yellow"
+        }
+    }
+
+    # Solo añadir archivos administrados por IA-SKILLS.
+    $managedPaths = @("plugins", ".claude-plugin/marketplace.json")
+    $addResult = Invoke-GitNative -WorkingDirectory $RepoRoot -Arguments (@("add", "--all", "--") + $managedPaths)
+    Write-GitOutput $addResult "add"
+    if ($addResult.ExitCode -ne 0) {
+        Say "git add ha fallado (código $($addResult.ExitCode)); no se hará commit ni push." "Red"
+        return
+    }
+    Say "Git add completado: plugins y marketplace preparados." "Green"
+
+    $diffResult = Invoke-GitNative -WorkingDirectory $RepoRoot -Arguments (@("diff", "--cached", "--quiet", "--") + $managedPaths)
+    if ($diffResult.ExitCode -eq 0) {
+        Say "Git: no hay cambios de plugins/marketplace que confirmar; no se crea commit." "Green"
+        return
+    }
+    if ($diffResult.ExitCode -ne 1) {
+        Write-GitOutput $diffResult "diff --cached"
+        Say "No se pudo comprobar el diff preparado; se omite commit/push." "Yellow"
+        return
+    }
+
+    $commitMessage = "chore(ias): update skills and plugin versions"
+    # Pathspec obligatorio: no confirmar cambios staged ajenos a IAS.
+    $commitResult = Invoke-GitNative -WorkingDirectory $RepoRoot -Arguments @(
+        "commit", "-m", $commitMessage, "--", "plugins", ".claude-plugin/marketplace.json"
+    )
+    Write-GitOutput $commitResult "commit"
+    if ($commitResult.ExitCode -ne 0) {
+        Say "git commit ha fallado (código $($commitResult.ExitCode)); no se hará push." "Red"
+        return
+    }
+    Say "Git commit creado: $commitMessage" "Green"
+
+    $upstreamResult = Invoke-GitNative -WorkingDirectory $RepoRoot -Arguments @("rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}")
+    $hasUpstream = ($upstreamResult.ExitCode -eq 0 -and
+        -not [string]::IsNullOrWhiteSpace($upstreamResult.StdOut.Trim()))
+
+    if ($hasUpstream) {
+        $pushResult = Invoke-GitNative -WorkingDirectory $RepoRoot -Arguments @("push")
+    } else {
+        $remoteResult = Invoke-GitNative -WorkingDirectory $RepoRoot -Arguments @("remote")
+        if ($remoteResult.ExitCode -ne 0 -or
+            @($remoteResult.StdOut -split "`r?`n" | Where-Object { $_ -eq "origin" }).Count -eq 0) {
+            Say "El commit está guardado localmente, pero no existe upstream ni remoto origin. Configura el remoto y ejecuta git push." "Yellow"
+            return
+        }
+        $pushResult = Invoke-GitNative -WorkingDirectory $RepoRoot -Arguments @("push", "-u", "origin", $branch)
+    }
+
+    Write-GitOutput $pushResult "push"
+    if ($pushResult.ExitCode -ne 0) {
+        Say "git push ha fallado (código $($pushResult.ExitCode)). El commit permanece en local; revisa autenticación, conexión o conflictos." "Red"
+        return
+    }
+    Say "Git push completado correctamente (rama: $branch)." "Green"
+}
+
 function Invoke-Update {
     $cfg = Read-Config
+
+    $validatedRepoRoot = Get-IASRepositoryRoot -RepositoryPath ([string]$cfg.repositoryPath)
+    if ($validatedRepoRoot) {
+        if ([string]$cfg.repositoryPath -ne $validatedRepoRoot) {
+            Say "repositoryPath corregido automáticamente: $($cfg.repositoryPath) -> $validatedRepoRoot" "Yellow"
+            $cfg.repositoryPath = $validatedRepoRoot
+            try {
+                $cfg | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath $ConfigPath -Encoding UTF8
+            } catch {
+                Say "No se pudo guardar repositoryPath corregido en config.json: $($_.Exception.Message)" "Yellow"
+            }
+        } else {
+            Say "Repositorio Git: $validatedRepoRoot" "Green"
+        }
+    } else {
+        Say "No se encontró el repositorio IA-SKILLS. repositoryPath debe apuntar al clon Git que contiene plugins y .claude-plugin/marketplace.json. Ruta configurada: $($cfg.repositoryPath)" "Yellow"
+    }
+
     $plugins = Resolve-PathValue $cfg.pluginsPath
     if (-not (Test-Path -LiteralPath $plugins -PathType Container)) { Fail "No existe la carpeta de plugins: $plugins" }
 
@@ -600,7 +964,18 @@ function Invoke-Update {
     Say "Resumen: sincronizadas=$updated; nuevas añadidas=$newSkillsAdded; ignoradas=$ignoredCount; sin fuente=$($notFound.Count)" "Green"
     if (-not $cfg.dryRun) {
         Sync-UpdatedSkillsToRepository -Config $cfg -UpdatedSkills $updatedSkills -LocalPluginsPath $plugins
+        # Las carpetas ~/.ias/plugins son la copia de trabajo de IAS. Sincronizar
+        # también ediciones manuales realizadas directamente sobre esas Skills.
+        $repoForSync = Get-IASRepositoryRoot -RepositoryPath ([string]$cfg.repositoryPath)
+        if ($repoForSync) {
+            Sync-LocalPluginSkillsToRepository -LocalPluginsPath $plugins -RepoRoot $repoForSync -Config $cfg
+        }
         Invoke-AutomaticPluginVersionBumps -Config $cfg -PluginsPath $plugins
+        if ($repoForSync) {
+            Invoke-AutomaticGitCommitPush -RepoRoot $repoForSync
+        } else {
+            Say "Git commit/push omitido: repositoryPath no apunta a un repositorio IA-SKILLS válido." "Yellow"
+        }
     }
     foreach ($item in ($notFound | Sort-Object -Unique)) { Say "Sin fuente, no modificada: $item" "Yellow" }
     Say "Finalizado. No se han instalado plugins en Claude Code ni Cursor." "Green"
