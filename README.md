@@ -62,9 +62,9 @@ Instala siempre `general-mobile` primero si es  una aplicación móvil, y los pl
 
 ### Qué hace `general-mobile`
 
-Además de las skills (SDD, MobiAI y React Native), la primera vez que se usa en un proyecto mobile (Android/KMP, iOS, Flutter o React Native) prepara el proyecto automáticamente:
+Además de las skills (SDD, MobiAI y React Native), la primera vez que se usa en un proyecto mobile (Android/KMP, iOS, Flutter o React Native) ejecuta un hook que prepara el proyecto automáticamente:
 
-- Copia los agentes SDD a `.claude/agents` (o `.cursor/agents` en Cursor), sin sobrescribir los que ya existan.
+- Copia los agentes necesarios para poxer utilzar SDD correctamebte a `.claude/agents` (o `.cursor/agents` en Cursor), sin sobrescribir los que ya existan.
 - Inicializa MobiAI: `mobiai brain init`, `mobiai brain scan` y `mobiai graph init`.
 - Pone las reglas de `RULES.md` al principio de `AGENTS.md` (lo crea si no existe).
 
@@ -103,22 +103,24 @@ Actualizar:
 Instala y actualiza los plugins desde **Customize → Marketplace**.
 Busca `ia-skills` y selecciona los plugins necesarios para el proyecto.
 
-## 4. Cómo instalar plugins externos (figma y aws)
-
+## 4. Cómo instalar plugins externos que pueden ser útiles 
 
 ### Figma
 ```bash
-claude mcp add --transport http figma -s user [https://mcp.figma.com/mcp](https://mcp.figma.com/mcp)
-Supabase
-Bash
-# Todos tus proyectos
-claude mcp add --transport http supabase -s user [https://mcp.supabase.com/mcp](https://mcp.supabase.com/mcp)
+claude mcp add --transport http figma -s user [https://mcp.figma.com/mcp]
 ```
 
+### Supabase
+```bash
+# Todos tus proyectos
+claude mcp add --transport http supabase -s user [https://mcp.supabase.com/mcp]
+
 # Solo un proyecto específico (recomendado en repos)
-claude mcp add --transport http supabase -s project "[https://mcp.supabase.com/mcp?project_ref=](https://mcp.supabase.com/mcp?project_ref=)<PROJECT_REF>"
-AWS (requiere uvx)
-Bash
+claude mcp add --transport http supabase -s project "[https://mcp.supabase.com/mcp?project_ref=]"
+```
+
+### AWS (requiere uvx)
+```bash
 # Core y documentación
 claude mcp add aws-core -s user -- uvx awslabs.core-mcp-server@latest
 claude mcp add aws-docs -s user -- uvx awslabs.aws-documentation-mcp-server@latest
@@ -128,6 +130,8 @@ claude mcp add aws-cdk -s user -- uvx awslabs.cdk-mcp-server@latest
 claude mcp add aws-serverless -s user -- uvx awslabs.aws-serverless-mcp-server@latest
 Gestión rápida
 Autenticar (Figma/Supabase): Ejecuta /mcp dentro de claude.
+```
+---
 
 Ver instalados: claude mcp list
 
