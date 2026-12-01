@@ -1,0 +1,14 @@
+{
+  "name": "android-migration",
+  "version": "1.0.0",
+  "description": "Migración de proyectos Android antiguos: AGP 9 y de vistas XML a Jetpack Compose.",
+  "author": {
+    "name": "Marta Jiménez"
+  },
+  "keywords": [
+    "android",
+    "migration",
+    "agp"
+  ],
+  "skills": "./skills/"
+}

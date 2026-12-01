@@ -1,11 +1,21 @@
 {
   "name": "android",
-  "version": "1.1.0",
-  "description": "Skills y agentes para Android: Compose, coroutines, navegación, rendimiento, seguridad, Play, Wear OS, XR, IA on-device, build, tests y dispositivo.",
+  "version": "2.0.0",
+  "description": "Skills y agentes para apps Android con Compose: UI adaptable, coroutines, navegación, arquitectura, seguridad, rendimiento, CameraX, widgets con Glance, credenciales, verificación de email, build, tests y dispositivo.",
   "author": {
     "name": "Marta Jiménez"
   },
-  "keywords": ["android", "kotlin", "jetpack-compose", "coroutines", "wear-os", "xr"],
+  "keywords": [
+    "android",
+    "kotlin",
+    "jetpack-compose",
+    "coroutines",
+    "security",
+    "performance",
+    "camerax",
+    "glance",
+    "credentials"
+  ],
   "skills": "./skills/",
   "agents": "./agents/"
 }

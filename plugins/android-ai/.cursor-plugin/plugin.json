@@ -1,0 +1,15 @@
+{
+  "name": "android-ai",
+  "version": "1.0.0",
+  "description": "IA en el dispositivo para Android: LiteRT, LiteRT-LM y ML Kit GenAI.",
+  "author": {
+    "name": "Marta Jiménez"
+  },
+  "keywords": [
+    "android",
+    "ai",
+    "litert",
+    "ml-kit"
+  ],
+  "skills": "./skills/"
+}

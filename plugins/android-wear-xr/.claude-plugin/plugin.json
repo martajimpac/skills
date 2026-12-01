@@ -1,0 +1,13 @@
+﻿{
+    "name":  "android-wear-xr",
+    "version":  "1.0.0",
+    "description":  "Android para relojes y gafas: Wear OS, widgets, hardware proyectado y Jetpack Compose Glimmer.",
+    "author":  {
+                   "name":  "Marta JimÃ©nez"
+               },
+    "keywords":  [
+                     "android",
+                     "wear-os",
+                     "xr"
+                 ]
+}

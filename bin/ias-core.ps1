@@ -270,6 +270,197 @@ function Sync-UpdatedSkillsToRepository($Config, [object[]]$UpdatedSkills, [stri
     }
 }
 
+function Get-IASPluginDescription([string]$Name) {
+    switch ($Name.ToLowerInvariant()) {
+        'general-mobile' { return 'Base común multiplataforma, flujo SDD y agentes de desarrollo móvil.' }
+        'android' { return 'Desarrollo Android moderno con Kotlin, Jetpack Compose, navegación, arquitectura y testing.' }
+        'android-quality' { return 'Seguridad, auditoría, diagnóstico de ANR y rendimiento de aplicaciones Android.' }
+        'android-features' { return 'Integraciones y funcionalidades Android: CameraX, Glance, credenciales e identidad.' }
+        'android-play' { return 'Integraciones, políticas, engagement y facturación de Google Play.' }
+        'android-migration' { return 'Modernización de proyectos Android existentes y migraciones de AGP y Views a Compose.' }
+        'android-ai' { return 'IA generativa y modelos on-device en Android: LiteRT y ML Kit GenAI.' }
+        'android-wear-xr' { return 'Desarrollo para Wear OS, dispositivos XR, hardware proyectado y gafas inteligentes.' }
+        'android-video' { return 'Experiencias de vídeo para Android, Media3, Android TV y Automotive.' }
+        'kmp' { return 'Desarrollo Kotlin Multiplatform.' }
+        'ios' { return 'Arquitectura, build, dispositivos y testing para iOS.' }
+        'supabase' { return 'Desarrollo backend con Supabase, PostgreSQL y herramientas MCP.' }
+        'flutter' { return 'Desarrollo multiplataforma con Flutter.' }
+        default { return "Skills y recursos especializados del plugin $Name." }
+    }
+}
+
+function Sync-LocalPluginFoldersToRepository([string]$LocalPluginsPath, [string]$RepoRoot, $Config) {
+    if (-not $RepoRoot -or -not (Test-Path -LiteralPath $LocalPluginsPath -PathType Container)) { return }
+    $repoPlugins = Join-Path $RepoRoot 'plugins'
+    New-Item -ItemType Directory -Path $repoPlugins -Force | Out-Null
+    # Si repositoryPath apunta al propio directorio ~/.ias, el origen y el destino
+    # son el mismo árbol. En ese caso no se debe copiar sobre sí mismo: basta con
+    # continuar con la generación/validación de manifiestos y marketplace.
+    $localPluginsFull = [IO.Path]::GetFullPath($LocalPluginsPath).TrimEnd('\', '/')
+    $repoPluginsFull = [IO.Path]::GetFullPath($repoPlugins).TrimEnd('\', '/')
+    $samePluginsRoot = $localPluginsFull.Equals($repoPluginsFull, [StringComparison]::OrdinalIgnoreCase)
+
+    foreach ($localPlugin in Get-ChildItem -LiteralPath $LocalPluginsPath -Directory -Force -ErrorAction SilentlyContinue) {
+        $repoPlugin = Join-Path $repoPlugins $localPlugin.Name
+        if ($samePluginsRoot) {
+            Say "Plugin '$($localPlugin.Name)' ya está dentro del repositorio; se omite la copia sobre sí mismo." 'DarkGray'
+            continue
+        }
+        $repoPluginFull = [IO.Path]::GetFullPath($repoPlugin).TrimEnd('\', '/')
+        $localPluginFull = [IO.Path]::GetFullPath($localPlugin.FullName).TrimEnd('\', '/')
+        if ($localPluginFull.Equals($repoPluginFull, [StringComparison]::OrdinalIgnoreCase)) {
+            Say "Plugin '$($localPlugin.Name)' ya está en el destino; se omite la copia." 'DarkGray'
+            continue
+        }
+        New-Item -ItemType Directory -Path $repoPlugin -Force | Out-Null
+        # Copiar agentes, hooks, scripts, comandos, recursos y metadatos. Las Skills
+        # se sincronizan aparte para respetar ignoredSkills y evitar sobrescrituras.
+        foreach ($item in Get-ChildItem -LiteralPath $localPlugin.FullName -Force -ErrorAction SilentlyContinue) {
+            if ($item.Name -ieq 'skills') { continue }
+            Copy-Item -LiteralPath $item.FullName -Destination $repoPlugin -Recurse -Force
+        }
+        Say "Plugin sincronizado: $($localPlugin.Name) (recursos y estructura)" 'Green'
+    }
+}
+
+function Ensure-IASPluginManifestsAndMarketplace([string]$RepoRoot) {
+    $repoPlugins = Join-Path $RepoRoot 'plugins'
+    $marketplacePath = Join-Path $RepoRoot '.claude-plugin\marketplace.json'
+    New-Item -ItemType Directory -Path (Split-Path -Parent $marketplacePath) -Force | Out-Null
+    if (Test-Path -LiteralPath $marketplacePath -PathType Leaf) {
+        try { $market = Get-Content -LiteralPath $marketplacePath -Raw | ConvertFrom-Json }
+        catch { Say "marketplace.json no es JSON válido; no se modificarán sus entradas: $($_.Exception.Message)" 'Yellow'; return }
+    } else {
+        $market = [PSCustomObject][ordered]@{
+            name = 'ia-skills'
+            owner = [PSCustomObject]@{ name = 'IA-SKILLS' }
+            metadata = [PSCustomObject]@{ description = 'Marketplace de Skills y agentes para desarrollo móvil.'; version = '1.0.0' }
+            plugins = @()
+        }
+    }
+    if (-not $market.PSObject.Properties['plugins']) {
+        $market | Add-Member -NotePropertyName plugins -NotePropertyValue @()
+    }
+    $entries = @($market.plugins)
+    foreach ($pluginDir in Get-ChildItem -LiteralPath $repoPlugins -Directory -ErrorAction SilentlyContinue) {
+        $name = $pluginDir.Name
+        $description = Get-IASPluginDescription $name
+        $manifestDir = Join-Path $pluginDir.FullName '.claude-plugin'
+        $manifestPath = Join-Path $manifestDir 'plugin.json'
+        New-Item -ItemType Directory -Path $manifestDir -Force | Out-Null
+        if (Test-Path -LiteralPath $manifestPath -PathType Leaf) {
+            try { $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json }
+            catch { Say "plugin.json inválido en '$name'; se conserva sin modificar." 'Yellow'; continue }
+            if (-not $manifest.PSObject.Properties['name']) { $manifest | Add-Member -NotePropertyName name -NotePropertyValue $name }
+            if (-not $manifest.PSObject.Properties['version']) { $manifest | Add-Member -NotePropertyName version -NotePropertyValue '1.0.0' }
+            elseif (-not $manifest.version) { $manifest.version = '1.0.0' }
+            if (-not $manifest.description) { $manifest | Add-Member -NotePropertyName description -NotePropertyValue $description -Force }
+        } else {
+            $manifest = [PSCustomObject][ordered]@{ name = $name; version = '1.0.0'; description = $description }
+        }
+        $manifest | ConvertTo-Json -Depth 30 | Set-Content -LiteralPath $manifestPath -Encoding UTF8
+
+        $entryIndex = -1
+        for ($i = 0; $i -lt $entries.Count; $i++) {
+            if ([string]$entries[$i].name -ieq $name) { $entryIndex = $i; break }
+        }
+        if ($entryIndex -ge 0) {
+            $entry = $entries[$entryIndex]
+            if (-not $entry.PSObject.Properties['source'] -or -not $entry.source) { $entry | Add-Member -NotePropertyName source -NotePropertyValue "./plugins/$name" -Force }
+            if (-not $entry.description) { $entry | Add-Member -NotePropertyName description -NotePropertyValue $description -Force }
+            if ([string]$entry.version -ne [string]$manifest.version) { $entry | Add-Member -NotePropertyName version -NotePropertyValue ([string]$manifest.version) -Force }
+            $entries[$entryIndex] = $entry
+        } else {
+            $entries += [PSCustomObject][ordered]@{
+                name = $name
+                source = "./plugins/$name"
+                description = $description
+                version = [string]$manifest.version
+            }
+            Say "Plugin registrado en marketplace: $name" 'Green'
+        }
+    }
+    $market.plugins = @($entries | Sort-Object -Property @{ Expression = { if ($_.name -ieq 'general-mobile') { '0' } else { [string]$_.name } } })
+    $market | ConvertTo-Json -Depth 50 | Set-Content -LiteralPath $marketplacePath -Encoding UTF8
+}
+
+function Update-IASRepositoryReadme([string]$RepoRoot) {
+    $readmePath = Join-Path $RepoRoot 'README.md'
+    $repoPlugins = Join-Path $RepoRoot 'plugins'
+    if (-not (Test-Path -LiteralPath $readmePath -PathType Leaf)) {
+        $readme = "# IA-SKILLS`r`n`r`nMarketplace de plugins mantenido automáticamente por IAS.`r`n"
+    } else { $readme = Get-Content -LiteralPath $readmePath -Raw }
+
+    $pluginDirs = @(Get-ChildItem -LiteralPath $repoPlugins -Directory | Sort-Object -Property @{ Expression = { if ($_.Name -ieq 'general-mobile') { '0' } else { $_.Name } } })
+    $treeLines = @('## Estructura', '', '```text', '.', '├── .claude-plugin/', '│   └── marketplace.json', '├── plugins/')
+    for ($i = 0; $i -lt $pluginDirs.Count; $i++) {
+        $prefix = if ($i -eq $pluginDirs.Count - 1) { '└── ' } else { '├── ' }
+        $treeLines += ($prefix + $pluginDirs[$i].Name + '/')
+        $subPrefix = if ($i -eq $pluginDirs.Count - 1) { '    ' } else { '│   ' }
+        $treeLines += ($subPrefix + '├── .claude-plugin/plugin.json')
+        if (Test-Path -LiteralPath (Join-Path $pluginDirs[$i].FullName 'skills') -PathType Container) { $treeLines += ($subPrefix + '├── skills/') }
+        if (Test-Path -LiteralPath (Join-Path $pluginDirs[$i].FullName 'agents') -PathType Container) { $treeLines += ($subPrefix + '├── agents/') }
+        if (Test-Path -LiteralPath (Join-Path $pluginDirs[$i].FullName 'hooks') -PathType Container) { $treeLines += ($subPrefix + '├── hooks/') }
+        if (Test-Path -LiteralPath (Join-Path $pluginDirs[$i].FullName 'scripts') -PathType Container) { $treeLines += ($subPrefix + '└── scripts/') }
+    }
+    $treeLines += '```'
+    $structure = $treeLines -join "`r`n"
+
+    $pluginLines = @('## Plugins', '', '| Plugin | Skills | Agentes | Descripción |', '|---|---:|---:|---|')
+    $installLines = @('', '### Instalación de plugins', '', 'Añade el marketplace una sola vez:', '', '```text', '/plugin marketplace add martajimpac/skills', '```', '', 'Instala los plugins que necesites:', '', '```text')
+    foreach ($pluginDir in $pluginDirs) {
+        $skillDirs = @()
+        $skillsRoot = Join-Path $pluginDir.FullName 'skills'
+        if (Test-Path -LiteralPath $skillsRoot -PathType Container) {
+            $skillDirs = @(Get-ChildItem -LiteralPath $skillsRoot -Directory | Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'SKILL.md') } | Sort-Object Name)
+        }
+        $agentsRoot = Join-Path $pluginDir.FullName 'agents'
+        $agentCount = 0
+        if (Test-Path -LiteralPath $agentsRoot -PathType Container) { $agentCount = @(Get-ChildItem -LiteralPath $agentsRoot -File -Recurse -ErrorAction SilentlyContinue).Count }
+        $description = Get-IASPluginDescription $pluginDir.Name
+        $skillNames = @($skillDirs | ForEach-Object { $_.Name }) -join ', '
+        $detail = if ($skillNames) { $description + '<br><sub>' + $skillNames.Replace('|','\|') + '</sub>' } else { $description }
+        $pluginLines += ('| `' + $pluginDir.Name + '` | ' + $skillDirs.Count + ' | ' + $agentCount + ' | ' + $detail + ' |')
+        $installLines += ('/plugin install ' + $pluginDir.Name + '@ia-skills')
+    }
+    $installLines += @('```', '', '### Mantenimiento automático con IAS', '', 'Ejecuta `ias update` para actualizar MobiAI, sincronizar las Skills existentes, importar Skills nuevas, sincronizar la estructura completa de los plugins locales (incluidos agentes, hooks, scripts y recursos), crear los manifiestos `plugin.json` que falten, registrar los plugins en `marketplace.json`, actualizar esta sección del README, incrementar las versiones PATCH modificadas y publicar los cambios mediante Git.', '', '`config.json` es configuración local y no se publica. IAS limita el commit a los plugins, el marketplace, este README y los archivos de código IAS gestionados; no incluye configuraciones personales.', '')
+    $pluginSection = ($pluginLines + $installLines) -join "`r`n"
+
+    if ($readme -match '(?s)## Estructura\s*.*?(?=\r?\n## Plugins)') {
+        $readme = [regex]::Replace($readme, '(?s)## Estructura\s*.*?(?=\r?\n## Plugins)', [System.Text.RegularExpressions.MatchEvaluator]{ param($m) $structure }, 1)
+    } else {
+        $readme = $structure + "`r`n`r`n" + $readme
+    }
+    if ($readme -match '(?s)## Plugins\s*.*?(?=\r?\n## )') {
+        $readme = [regex]::Replace($readme, '(?s)## Plugins\s*.*?(?=\r?\n## )', [System.Text.RegularExpressions.MatchEvaluator]{ param($m) $pluginSection }, 1)
+    } elseif ($readme -match '(?s)## Plugins\s*.*$') {
+        $readme = [regex]::Replace($readme, '(?s)## Plugins\s*.*$', [System.Text.RegularExpressions.MatchEvaluator]{ param($m) $pluginSection }, 1)
+    } else {
+        $readme += "`r`n`r`n" + $pluginSection
+    }
+
+    # Mantener también actualizado el bloque de instalación tradicional para
+    # que no queden comandos obsoletos de plugins que ya se hayan reorganizado.
+    $dynamicInstallCommands = @($pluginDirs | ForEach-Object { '/plugin install ' + $_.Name + '@ia-skills' }) -join "`r`n"
+    $installPattern = '(?s)(## Instalación.*?```[^
+]*
+?
+)(/plugin install [^
+]*(?:
+?
+/plugin install [^
+]*)*)(
+?
+```)'
+    $readme = [regex]::Replace($readme, $installPattern, [System.Text.RegularExpressions.MatchEvaluator]{
+        param($m)
+        $m.Groups[1].Value + $dynamicInstallCommands + $m.Groups[3].Value
+    }, 1)
+
+    Set-Content -LiteralPath $readmePath -Value $readme -Encoding UTF8
+    Say "README.md actualizado automáticamente con $($pluginDirs.Count) plugins." 'Green'
+}
+
 function Invoke-AutomaticPluginVersionBumps($Config, [string]$PluginsPath) {
     $repoRoot = Get-IASRepositoryRoot -RepositoryPath ([string]$Config.repositoryPath)
     if (-not $repoRoot) {
@@ -373,6 +564,17 @@ function Invoke-AutomaticPluginVersionBumps($Config, [string]$PluginsPath) {
                     try { $headManifest = ($headText -join "`n") | ConvertFrom-Json } catch { $headManifest = $null }
                 }
             } catch { $headManifest = $null }
+        }
+
+        # Un plugin nuevo comienza en 1.0.0: no necesita bump en su primer alta.
+        $manifestExistsInHead = $false
+        if ($manifestRelative) {
+            & git -C $repoRoot cat-file -e ("HEAD:{0}" -f $manifestRelative) 2>$null
+            $manifestExistsInHead = ($LASTEXITCODE -eq 0)
+        }
+        if (-not $manifestExistsInHead) {
+            Say "Plugin nuevo '$pluginName': se conserva su versión inicial $oldVersion." "Green"
+            continue
         }
 
         # Si IAS ya incrementó la versión pero aún no se ha hecho commit,
@@ -760,13 +962,17 @@ function Invoke-AutomaticGitCommitPush([string]$RepoRoot) {
         return
     }
     if (-not [string]::IsNullOrWhiteSpace($stagedList.StdOut)) {
+        $managedPaths = @("plugins", ".claude-plugin/marketplace.json")
+        foreach ($optionalPath in @("README.md", "ias-core.ps1", "bin/ias-core.ps1", "Install-IAS.ps1")) {
+            if (Test-Path -LiteralPath (Join-Path $RepoRoot ($optionalPath.Replace('/', '\')))) { $managedPaths += $optionalPath }
+        }
         $stagedManaged = @($stagedList.StdOut -split "`r?`n" | Where-Object {
-            $_ -eq "plugins" -or $_.StartsWith("plugins/") -or
-            $_ -eq ".claude-plugin/marketplace.json"
+            $path = $_
+            @($managedPaths | Where-Object { $path -eq $_ -or $path.StartsWith($_.TrimEnd('/') + '/') }).Count -gt 0
         })
         $stagedOther = @($stagedList.StdOut -split "`r?`n" | Where-Object {
-            $_ -and -not ($_ -eq "plugins" -or $_.StartsWith("plugins/") -or
-                $_ -eq ".claude-plugin/marketplace.json")
+            $path = $_
+            $path -and @($managedPaths | Where-Object { $path -eq $_ -or $path.StartsWith($_.TrimEnd('/') + '/') }).Count -eq 0
         })
         if ($stagedOther.Count -gt 0) {
             Say "Hay otros archivos staged que no se incluirán en el commit de IAS: $($stagedOther -join ', ')" "Yellow"
@@ -776,19 +982,22 @@ function Invoke-AutomaticGitCommitPush([string]$RepoRoot) {
         }
     }
 
-    # Solo añadir archivos administrados por IA-SKILLS.
+    # Añadir plugins, marketplace, documentación y código IAS. Nunca incluir config.json.
     $managedPaths = @("plugins", ".claude-plugin/marketplace.json")
+    foreach ($optionalPath in @("README.md", "ias-core.ps1", "bin/ias-core.ps1", "Install-IAS.ps1")) {
+        if (Test-Path -LiteralPath (Join-Path $RepoRoot ($optionalPath.Replace('/', '\')))) { $managedPaths += $optionalPath }
+    }
     $addResult = Invoke-GitNative -WorkingDirectory $RepoRoot -Arguments (@("add", "--all", "--") + $managedPaths)
     Write-GitOutput $addResult "add"
     if ($addResult.ExitCode -ne 0) {
         Say "git add ha fallado (código $($addResult.ExitCode)); no se hará commit ni push." "Red"
         return
     }
-    Say "Git add completado: plugins y marketplace preparados." "Green"
+    Say "Git add completado: plugins, marketplace, README y código IAS preparados (config.json excluido)." "Green"
 
     $diffResult = Invoke-GitNative -WorkingDirectory $RepoRoot -Arguments (@("diff", "--cached", "--quiet", "--") + $managedPaths)
     if ($diffResult.ExitCode -eq 0) {
-        Say "Git: no hay cambios de plugins/marketplace que confirmar; no se crea commit." "Green"
+        Say "Git: no hay cambios gestionados por IAS que confirmar; no se crea commit." "Green"
         return
     }
     if ($diffResult.ExitCode -ne 1) {
@@ -799,9 +1008,9 @@ function Invoke-AutomaticGitCommitPush([string]$RepoRoot) {
 
     $commitMessage = "chore(ias): update skills and plugin versions"
     # Pathspec obligatorio: no confirmar cambios staged ajenos a IAS.
-    $commitResult = Invoke-GitNative -WorkingDirectory $RepoRoot -Arguments @(
-        "commit", "-m", $commitMessage, "--", "plugins", ".claude-plugin/marketplace.json"
-    )
+    $commitResult = Invoke-GitNative -WorkingDirectory $RepoRoot -Arguments (@(
+        "commit", "-m", $commitMessage, "--"
+    ) + $managedPaths)
     Write-GitOutput $commitResult "commit"
     if ($commitResult.ExitCode -ne 0) {
         Say "git commit ha fallado (código $($commitResult.ExitCode)); no se hará push." "Red"
@@ -968,7 +1177,12 @@ function Invoke-Update {
         # también ediciones manuales realizadas directamente sobre esas Skills.
         $repoForSync = Get-IASRepositoryRoot -RepositoryPath ([string]$cfg.repositoryPath)
         if ($repoForSync) {
+            # Incorporar plugins nuevos y sincronizar todos sus recursos; después
+            # sincronizar Skills respetando ignoredSkills y completar marketplace/README.
+            Sync-LocalPluginFoldersToRepository -LocalPluginsPath $plugins -RepoRoot $repoForSync -Config $cfg
             Sync-LocalPluginSkillsToRepository -LocalPluginsPath $plugins -RepoRoot $repoForSync -Config $cfg
+            Ensure-IASPluginManifestsAndMarketplace -RepoRoot $repoForSync
+            Update-IASRepositoryReadme -RepoRoot $repoForSync
         }
         Invoke-AutomaticPluginVersionBumps -Config $cfg -PluginsPath $plugins
         if ($repoForSync) {

@@ -4,22 +4,43 @@
                   "name":  "Marta JimÃ©nez"
               },
     "metadata":  {
-                     "description":  "Marketplace personal de skills y agentes para Claude Code: mobile general, Android, vÃ­deo, KMP, iOS y Flutter.",
-                     "version":  "1.3.0"
+                     "description":  "Marketplace personal de skills y agentes para Claude Code: mobile general, Android (bÃ¡sico y plugins especializados), vÃ­deo, KMP, iOS y Flutter.",
+                     "version":  "1.4.0"
                  },
     "plugins":  [
                     {
                         "name":  "general-mobile",
                         "source":  "./plugins/general-mobile",
                         "description":  "Flujo de trabajo mobile multiplataforma: SDD con sus agentes (requirements-analyst, android-architect, android-developer, code-reviewer, test-reviewer), skills MobiAI (TDD, debugging, verificaciÃ³n, PRs, crashes, Brain, Graph) y React Native. Copia los agentes SDD a cada proyecto mobile nuevo, pone las reglas de RULES.md al principio de AGENTS.md e inicializa MobiAI Brain y Graph.",
-                        "version":  "1.5.4",
+                        "version":  "1.5.5",
                         "category":  "development"
                     },
                     {
                         "name":  "android",
                         "source":  "./plugins/android",
-                        "description":  "Skills y agentes para Android: Compose, coroutines, navegaciÃ³n, rendimiento, seguridad, Play, Wear OS, XR, IA on-device, build, tests y dispositivo.",
-                        "version":  "1.1.0",
+                        "description":  "Skills y agentes para apps Android con Compose: UI adaptable, coroutines, navegaciÃ³n, arquitectura, seguridad, rendimiento, CameraX, widgets con Glance, credenciales, verificaciÃ³n de email, build, tests y dispositivo.",
+                        "version":  "2.0.0",
+                        "category":  "development"
+                    },
+                    {
+                        "name":  "android-ai",
+                        "source":  "./plugins/android-ai",
+                        "description":  "IA en el dispositivo para Android: LiteRT, LiteRT-LM y ML Kit GenAI.",
+                        "version":  "1.0.0",
+                        "category":  "development"
+                    },
+                    {
+                        "name":  "android-migration",
+                        "source":  "./plugins/android-migration",
+                        "description":  "MigraciÃ³n de proyectos Android antiguos: AGP 9 y de vistas XML a Jetpack Compose.",
+                        "version":  "1.0.0",
+                        "category":  "development"
+                    },
+                    {
+                        "name":  "android-play",
+                        "source":  "./plugins/android-play",
+                        "description":  "Google Play: Engage SDK, polÃ­ticas de Play y actualizaciÃ³n de Play Billing.",
+                        "version":  "1.0.0",
                         "category":  "development"
                     },
                     {
@@ -30,9 +51,16 @@
                         "category":  "development"
                     },
                     {
-                        "name":  "kmp",
-                        "source":  "./plugins/kmp",
-                        "description":  "Kotlin Multiplatform: cÃ³digo compartido, expect/actual, build y tests.",
+                        "name":  "android-wear-xr",
+                        "source":  "./plugins/android-wear-xr",
+                        "description":  "Android para relojes y gafas: Wear OS, widgets, hardware proyectado y Jetpack Compose Glimmer.",
+                        "version":  "1.0.0",
+                        "category":  "development"
+                    },
+                    {
+                        "name":  "flutter",
+                        "source":  "./plugins/flutter",
+                        "description":  "Skills para Flutter/Dart: estructura del proyecto, gestiÃ³n de estado, build, tests y debugging.",
                         "version":  "1.0.0",
                         "category":  "development"
                     },
@@ -44,9 +72,9 @@
                         "category":  "development"
                     },
                     {
-                        "name":  "flutter",
-                        "source":  "./plugins/flutter",
-                        "description":  "Skills para Flutter/Dart: estructura del proyecto, gestiÃ³n de estado, build, tests y debugging.",
+                        "name":  "kmp",
+                        "source":  "./plugins/kmp",
+                        "description":  "Kotlin Multiplatform: cÃ³digo compartido, expect/actual, build y tests.",
                         "version":  "1.0.0",
                         "category":  "development"
                     }

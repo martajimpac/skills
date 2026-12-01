@@ -1,0 +1,14 @@
+{
+  "name": "android-play",
+  "version": "1.0.0",
+  "description": "Google Play: Engage SDK, políticas de Play y actualización de Play Billing.",
+  "author": {
+    "name": "Marta Jiménez"
+  },
+  "keywords": [
+    "android",
+    "google-play",
+    "billing"
+  ],
+  "skills": "./skills/"
+}
