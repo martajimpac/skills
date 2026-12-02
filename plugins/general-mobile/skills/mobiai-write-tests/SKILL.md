@@ -1,6 +1,6 @@
 ---
 name: mobiai-write-tests
-description: Use when the user asks to write tests for mobile code, or after applying a fix that needs regression tests.
+description: Use when the user asks to write tests for existing mobile code, or after applying a fix that needs regression tests. Covers choosing the right test type and writing deterministic tests that follow the project's conventions.
 license: MIT
 compatibility: [claude-code, cursor, copilot, codex]
 platforms: [android, ios, kmp, flutter, react-native]
@@ -17,6 +17,21 @@ Write tests that cover a bug fix or new feature, following the project's existin
 - As part of the `mobiai-fix-issue` pipeline
 
 **Note**: If you're implementing a new feature or fix from scratch, consider using `mobiai-mobile-tdd` instead — it enforces writing tests FIRST (Red-Green-Refactor). This skill is for adding tests to existing code.
+
+**Platform guides**: this skill is the workflow. For *how* to write the tests, load the platform skill too — on Android, `mobiai-android-testing` (test types, fixtures, fakes, coroutines, Hilt, Compose, naming, checklist); on iOS, `mobiai-ios-testing`.
+
+## Testing Principles
+
+Apply these on every platform:
+
+1. **Unit tests** verify isolated business logic.
+2. **Integration tests** verify interactions between application layers.
+3. **UI tests** verify observable user interactions and screen behavior.
+4. **Don't duplicate assertions across layers** unless they verify different responsibilities.
+5. **Test observable behavior** (results, emitted states, rendered UI, callbacks), not implementation details.
+6. **Deterministic and independent**: no real network, real time, locale or test-order dependencies. Remote data comes from fakes, mocks, local servers or versioned fixtures — never from the live API or dynamic backend content.
+7. **Use the simplest appropriate test**: unit before integration before UI; fake before mock.
+8. **No unnecessary abstractions or dependencies**: add a builder, fake or library only when several tests need it.
 
 ## Pre-flight: check the Brain for relevant patterns
 
@@ -94,6 +109,18 @@ Don't run `init` autonomously.
    - The specific behavior that was broken and is now fixed
    - Edge cases related to the change
    - Boundary conditions (null inputs, empty collections, max values)
+   - Error, empty and loading states when the change affects them
+4. **Choose the layer and test type** for each case — the lowest layer where the behavior is observable:
+
+   | Behavior | Test type |
+   |----------|-----------|
+   | Rule, calculation, validation, mapping | Unit test of the use case / validator / mapper |
+   | State or event exposed to the UI | Unit test of the ViewModel with fakes |
+   | API parsing, HTTP errors, persistence, cache | Integration test (local server, in-memory database) |
+   | What a screen shows for a state, what a tap does | UI test of the stateless screen content |
+   | Navigation, back stack, recreation, deep links | UI flow test with the real activity and fake data |
+
+   Cover each behavior once, in its layer. A UI test checks that a value is shown, not how it was calculated.
 
 ### Step 2: Find Existing Test Patterns
 
@@ -106,13 +133,18 @@ Search for existing test files near the changed code:
 Read existing tests to understand:
 - Which test framework is used
 - Naming conventions
-- Mocking approach
-- How dependencies are set up
+- Mocking approach (fakes, stubs or mocks) and where test doubles live
+- How test data is built (builders, object mothers, sample states, JSON fixtures)
+- How dependencies are set up (DI test modules, rules and their order)
 - Where test files are located relative to source files
 
 ### Step 3: Write Tests
 
-Follow the project's existing patterns. If no patterns exist, follow platform defaults below.
+Follow the project's existing patterns. If no patterns exist, follow the platform skill (`mobiai-android-testing` on Android) and the platform defaults below.
+
+- Reuse existing builders, fakes and helpers before creating new ones.
+- Expected values come from the fixture the test supplied or from the app's resources — never from literals copied from the backend or from `strings.xml`.
+- Structure each test as Given / When / Then and name it after the behavior.
 
 ### Step 4: Run Tests
 
@@ -121,6 +153,17 @@ Run the test suite to verify:
 - Existing tests still pass (no regressions from the fix)
 
 If tests fail, fix them. If existing tests fail and your fix caused the regression, fix that too.
+
+Make sure each new test can fail: temporarily break the behavior (or check it against the code before the fix) and watch the test fail for the expected reason.
+
+Before finishing, check:
+
+- [ ] Each behavior is tested once, in the lowest layer where it is observable.
+- [ ] No test depends on the real API, real time, locale or another test.
+- [ ] Test data comes from builders, mothers, sample states or versioned fixtures.
+- [ ] No user-facing or backend text is hardcoded in assertions.
+- [ ] Names and locations follow the project's conventions.
+- [ ] New and existing tests pass.
 
 ### Step 5: Capture in MobiAI Brain (if worth remembering)
 
@@ -171,34 +214,29 @@ Two more cases (details in the `mobiai-brain` skill):
 
 ### Android (Kotlin)
 
-**Default framework**: JUnit 4 + MockK
+Use the `mobiai-android-testing` skill: it holds the Android conventions, examples and checklist. Summary:
 
-**Test location**: Mirror source path under test directory
-- Source: `app/src/main/java/com/example/feature/MyClass.kt`
-- Test: `app/src/test/java/com/example/feature/MyClassTest.kt`
+- **Frameworks**: JUnit 4, `kotlinx-coroutines-test`, Turbine for Flows, MockK only for interaction checks, MockWebServer for HTTP, Compose UI Test for screens, Hilt testing for instrumented tests.
+- **Location**: mirror the production package. JVM tests in `app/src/test/`, instrumented tests in `app/src/androidTest/`, helpers shared by both in `app/src/sharedTest/` when the project uses it.
+- **Naming**: JVM tests use backtick Given/When/Then names; instrumented tests use `givenX_whenY_thenZ` (method names with spaces are not supported on Android before API 30).
 
-**Naming**: Backtick-enclosed descriptive names
 ```kotlin
 @Test
-fun `calculateTotal returns zero when cart is empty`() { ... }
+fun `given expired promotion when invoke then discount is zero`() = runTest { ... }
 
 @Test
-fun `formatPrice throws when amount is negative`() { ... }
+fun givenLoadingState_whenRendered_thenShowsProgress() { ... }
 ```
 
-**Mocking**: Use `io.mockk` (`mockk`, `every`, `verify`, `coEvery` for coroutines)
-
-**Coroutines**: Use `kotlinx-coroutines-test` with `runTest`
+- **Test doubles**: in-memory fakes of repository interfaces by default; stubs for single edge cases; mocks only when the interaction is the behavior.
+- **Coroutines**: `MainDispatcherRule` + `runTest(mainDispatcherRule.scheduler)`; never `Thread.sleep`.
+- **UI**: test the stateless `XxxContent`; read texts from string resources and values from fixtures; use test tags only for nodes without unique semantics.
 
 **Run tests**:
 ```bash
 ./gradlew test<Flavor>DebugUnitTest --no-daemon
+./gradlew connectedDebugAndroidTest   # instrumented, needs a device or emulator
 ```
-
-**Rules**:
-- No Android framework in unit tests — use Robolectric only if absolutely needed
-- Mock external dependencies (repositories, APIs, DAOs)
-- Test ViewModels with `MainDispatcherRule` or `Dispatchers.setMain()`
 
 ### iOS (Swift)
 

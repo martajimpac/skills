@@ -30,6 +30,8 @@ Write the test first. Watch it fail. Write minimal code to pass.
 
 Thinking "skip TDD just this once"? Stop. That's rationalization.
 
+This skill is the workflow. For how to write the test on each platform (test type, fixtures, fakes, naming), also load the platform skill: `mobiai-android-testing` on Android, `mobiai-ios-testing` on iOS.
+
 ## The Iron Law
 
 ```
@@ -73,12 +75,19 @@ Write one minimal test showing what should happen.
 
 **Android (Kotlin):**
 ```kotlin
+@get:Rule
+val mainDispatcherRule = MainDispatcherRule()
+
 @Test
-fun `should emit error state when API returns failure`() {
-    coEvery { repository.fetchData() } returns Result.failure(IOException())
-    viewModel.loadData()
-    assertEquals(UiState.Error("Failed to load"), viewModel.state.value)
-}
+fun `given repository failure when loading then emits error state`() =
+    runTest(mainDispatcherRule.scheduler) {
+        val repository = FakeItemRepository().apply { setResult(Result.failure(IOException())) }
+        val viewModel = MyViewModel(GetItemsUseCase(repository))
+
+        viewModel.loadData()
+
+        assertEquals(UiState.Error(LoadError.Network), viewModel.state.value)
+    }
 ```
 Run: `./gradlew testDebugUnitTest --tests "com.example.MyViewModelTest"`
 
@@ -119,8 +128,10 @@ Run: `npx jest __tests__/MyViewModel.test.ts`
 
 **Requirements:**
 - One behavior
-- Clear name
-- Real code (no mocks unless unavoidable)
+- Clear name (Given / When / Then)
+- Real code (no mocks unless unavoidable): real use cases over in-memory fakes
+- Deterministic: no real network, real time or locale; data from fixtures, fakes or a local server
+- The lowest layer where the behavior is observable (unit before integration before UI)
 
 ### Verify RED - Watch It Fail
 
@@ -145,7 +156,7 @@ Run platform-specific test command:
 
 | Platform | Run all tests |
 |----------|--------------|
-| **Android** | `./gradlew testDebugUnitTest` |
+| **Android** | `./gradlew testDebugUnitTest` (plus `./gradlew connectedDebugAndroidTest` for instrumented tests) |
 | **iOS** | `xcodebuild test -scheme MyApp -destination 'platform=iOS Simulator,name=iPhone 16'` |
 | **Flutter** | `flutter test` |
 | **React Native** | `npx jest` |
@@ -212,21 +223,25 @@ Sunk cost fallacy. The time is already gone. Working code without real tests is 
 **RED**
 ```kotlin
 @Test
-fun `rejects empty email`() {
-    val result = viewModel.submitForm(email = "")
-    assertEquals("Email required", result.error)
+fun `given empty email when validate then returns Required`() {
+    val result = ValidateEmailUseCase()("")
+    assertEquals(EmailError.Required, result)
 }
 ```
 
-**Verify RED:** FAIL with "expected 'Email required', got null"
+**Verify RED:** FAIL with "expected <Required> but was <null>"
 
 **GREEN**
 ```kotlin
-fun submitForm(email: String): FormResult {
-    if (email.isBlank()) return FormResult(error = "Email required")
-    // ...
+class ValidateEmailUseCase {
+    operator fun invoke(email: String): EmailError? {
+        if (email.isBlank()) return EmailError.Required
+        // ...
+    }
 }
 ```
+
+The use case returns an error type; the UI maps it to a string resource. Tests compare types, not user-facing copy.
 
 **Verify GREEN:** PASS
 
@@ -240,6 +255,8 @@ Before marking work complete:
 - [ ] Wrote minimal code to pass each test
 - [ ] All tests pass
 - [ ] Tests use real code (mocks only if unavoidable)
+- [ ] Tests are deterministic: no real API, real time, locale or test-order dependencies
+- [ ] Each behavior is tested once, in its layer
 - [ ] Edge cases and errors covered
 
 Can't check all boxes? You skipped TDD. Start over.
