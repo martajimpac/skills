@@ -14,7 +14,7 @@ function Fail($text) { Write-Host "[ERROR] $text" -ForegroundColor Red; exit 1 }
 
 function Read-Config {
     if (-not (Test-Path -LiteralPath $ConfigPath)) { Fail "Falta config.json: $ConfigPath" }
-    try { return (Get-Content -LiteralPath $ConfigPath -Raw | ConvertFrom-Json) }
+    try { return (Get-Content -LiteralPath $ConfigPath -Encoding UTF8 -Raw | ConvertFrom-Json) }
     catch { Fail "config.json no es válido: $($_.Exception.Message)" }
 }
 
@@ -74,7 +74,7 @@ function Get-ModifiedSkillEntry([object]$Config, [string]$PluginName, [string]$S
 
 function Save-ModifiedSkillsConfig([object]$Config, [string[]]$Entries) {
     try {
-        $configToSave = Get-Content -LiteralPath $ConfigPath -Raw | ConvertFrom-Json
+        $configToSave = Get-Content -LiteralPath $ConfigPath -Encoding UTF8 -Raw | ConvertFrom-Json
         $clean = @($Entries | ForEach-Object { ([string]$_).Trim() } | Where-Object { $_ } | Sort-Object -Unique)
         if ($configToSave.PSObject.Properties['modifiedSkills']) { $configToSave.modifiedSkills = $clean }
         else { $configToSave | Add-Member -NotePropertyName modifiedSkills -NotePropertyValue $clean }
@@ -96,7 +96,7 @@ function Get-ModifiedSkillSourceState {
     $state = @{}
     if (Test-Path -LiteralPath $stateFile -PathType Leaf) {
         try {
-            $loaded = Get-Content -LiteralPath $stateFile -Raw | ConvertFrom-Json
+            $loaded = Get-Content -LiteralPath $stateFile -Encoding UTF8 -Raw | ConvertFrom-Json
             foreach ($property in $loaded.PSObject.Properties) { $state[$property.Name] = [string]$property.Value }
         } catch { Say "No se pudo leer el estado de modifiedSkills; se inicializarán las huellas." 'Yellow' }
     }
@@ -318,7 +318,7 @@ function Increment-PatchVersion([string]$Version) {
 
 function Update-MarketplaceVersion([string]$MarketplacePath, [string[]]$Names, [string]$NewVersion) {
     if (-not (Test-Path -LiteralPath $MarketplacePath -PathType Leaf)) { return $false }
-    try { $market = Get-Content -LiteralPath $MarketplacePath -Raw | ConvertFrom-Json }
+    try { $market = Get-Content -LiteralPath $MarketplacePath -Encoding UTF8 -Raw | ConvertFrom-Json }
     catch { Say "No se pudo leer marketplace.json: $($_.Exception.Message)" "Yellow"; return $false }
     $changed = $false
     function Visit-MarketplaceNode($node, [string[]]$TargetNames, [string]$Version) {
@@ -433,7 +433,7 @@ function Ensure-IASPluginManifestsAndMarketplace([string]$RepoRoot) {
     $marketplacePath = Join-Path $RepoRoot '.claude-plugin\marketplace.json'
     New-Item -ItemType Directory -Path (Split-Path -Parent $marketplacePath) -Force | Out-Null
     if (Test-Path -LiteralPath $marketplacePath -PathType Leaf) {
-        try { $market = Get-Content -LiteralPath $marketplacePath -Raw | ConvertFrom-Json }
+        try { $market = Get-Content -LiteralPath $marketplacePath -Encoding UTF8 -Raw | ConvertFrom-Json }
         catch { Say "marketplace.json no es JSON válido; no se modificarán sus entradas: $($_.Exception.Message)" 'Yellow'; return }
     } else {
         $market = [PSCustomObject][ordered]@{
@@ -454,7 +454,7 @@ function Ensure-IASPluginManifestsAndMarketplace([string]$RepoRoot) {
         $manifestPath = Join-Path $manifestDir 'plugin.json'
         New-Item -ItemType Directory -Path $manifestDir -Force | Out-Null
         if (Test-Path -LiteralPath $manifestPath -PathType Leaf) {
-            try { $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json }
+            try { $manifest = Get-Content -LiteralPath $manifestPath -Encoding UTF8 -Raw | ConvertFrom-Json }
             catch { Say "plugin.json inválido en '$name'; se conserva sin modificar." 'Yellow'; continue }
             if (-not $manifest.PSObject.Properties['name']) { $manifest | Add-Member -NotePropertyName name -NotePropertyValue $name }
             if (-not $manifest.PSObject.Properties['version']) { $manifest | Add-Member -NotePropertyName version -NotePropertyValue '1.0.0' }
@@ -494,7 +494,7 @@ function Update-IASRepositoryReadme([string]$RepoRoot) {
     $repoPlugins = Join-Path $RepoRoot 'plugins'
     if (-not (Test-Path -LiteralPath $readmePath -PathType Leaf)) {
         $readme = "# IA-SKILLS`r`n`r`nMarketplace de plugins mantenido automáticamente por IAS.`r`n"
-    } else { $readme = Get-Content -LiteralPath $readmePath -Raw }
+    } else { $readme = Get-Content -LiteralPath $readmePath -Encoding UTF8 -Raw }
 
     $pluginDirs = @(Get-ChildItem -LiteralPath $repoPlugins -Directory | Sort-Object -Property @{ Expression = { if ($_.Name -ieq 'general-mobile') { '0' } else { $_.Name } } })
     $treeLines = @('## Estructura', '', '```text', '.', '├── .claude-plugin/', '│   └── marketplace.json', '├── plugins/')
@@ -615,7 +615,7 @@ function Invoke-AutomaticPluginVersionBumps($Config, [string]$PluginsPath) {
     $previousHashes = @{}
     if (Test-Path -LiteralPath $statePath -PathType Leaf) {
         try {
-            $saved = Get-Content -LiteralPath $statePath -Raw | ConvertFrom-Json
+            $saved = Get-Content -LiteralPath $statePath -Encoding UTF8 -Raw | ConvertFrom-Json
             foreach ($property in $saved.PSObject.Properties) {
                 $previousHashes[$property.Name] = [string]$property.Value
             }
@@ -667,7 +667,7 @@ function Invoke-AutomaticPluginVersionBumps($Config, [string]$PluginsPath) {
             Say "Plugin '$pluginName' cambió, pero no tiene plugin.json; se omite el versionado." "Yellow"
             continue
         }
-        try { $manifest = Get-Content -LiteralPath $pluginManifest -Raw | ConvertFrom-Json }
+        try { $manifest = Get-Content -LiteralPath $pluginManifest -Encoding UTF8 -Raw | ConvertFrom-Json }
         catch { Say "No se pudo leer plugin.json de '$pluginName': $($_.Exception.Message)" "Yellow"; continue }
 
         $oldVersion = [string]$manifest.version
@@ -725,7 +725,7 @@ function Invoke-AutomaticPluginVersionBumps($Config, [string]$PluginsPath) {
         $pluginManifest = Join-Path $repoPlugins "$pluginName\.claude-plugin\plugin.json"
         if (-not (Test-Path -LiteralPath $pluginManifest -PathType Leaf)) { continue }
         try {
-            $manifestForSync = Get-Content -LiteralPath $pluginManifest -Raw | ConvertFrom-Json
+            $manifestForSync = Get-Content -LiteralPath $pluginManifest -Encoding UTF8 -Raw | ConvertFrom-Json
             $manifestVersion = [string]$manifestForSync.version
             if (-not $manifestVersion) { continue }
             $namesForSync = @($pluginName)
@@ -799,7 +799,7 @@ function Save-IgnoredSkillToConfig([string]$SkillName, $Config, [bool]$DryRun) {
     try {
         $configFile = $ConfigPath
         if (Test-Path -LiteralPath $configFile -PathType Leaf) {
-            $configToSave = Get-Content -LiteralPath $configFile -Raw | ConvertFrom-Json
+            $configToSave = Get-Content -LiteralPath $configFile -Encoding UTF8 -Raw | ConvertFrom-Json
         } else {
             $configToSave = $Config
         }
@@ -844,7 +844,7 @@ function Select-PluginForSkill([string]$SkillName, [string]$SkillPath, [string]$
     }
     $skillFile = Join-Path $SkillPath "SKILL.md"
     if (Test-Path -LiteralPath $skillFile) {
-        $description = (Get-Content -LiteralPath $skillFile -TotalCount 18 -ErrorAction SilentlyContinue) -join "`n"
+        $description = (Get-Content -LiteralPath $skillFile -Encoding UTF8 -TotalCount 18 -ErrorAction SilentlyContinue) -join "`n"
         if ($description) { Write-Host "`nDescripción / primeras líneas:`n$description`n" -ForegroundColor Gray }
     }
     while ($true) {
@@ -1188,7 +1188,7 @@ function Invoke-Update {
     }
     if (Test-Path -LiteralPath $installedState) {
         try {
-            $state = Get-Content -LiteralPath $installedState -Raw | ConvertFrom-Json
+            $state = Get-Content -LiteralPath $installedState -Encoding UTF8 -Raw | ConvertFrom-Json
             if ($state.packs -and @($state.packs.PSObject.Properties).Count -gt 0) {
                 Fail "MobiAI registra packs instalados globalmente. Por seguridad no ejecutaré 'mobiai update'. Revisa $installedState."
             }

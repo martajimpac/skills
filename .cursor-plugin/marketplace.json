@@ -12,14 +12,14 @@
       "name": "general-mobile",
       "source": "./plugins/general-mobile",
       "description": "Flujo de trabajo mobile multiplataforma: SDD con sus agentes, skills MobiAI y React Native. Copia los agentes SDD a cada proyecto mobile nuevo, pone las reglas de RULES.md al principio de AGENTS.md e inicializa MobiAI Brain y Graph.",
-      "version": "1.5.3",
+      "version": "1.5.6",
       "category": "development"
     },
     {
       "name": "android",
       "source": "./plugins/android",
       "description": "Skills y agentes para Android: Compose, coroutines, navegación, rendimiento, seguridad, Play, Wear OS, XR, IA on-device, build, tests y dispositivo.",
-      "version": "1.1.0",
+      "version": "2.0.1",
       "category": "development"
     },
     {

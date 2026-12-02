@@ -1,9 +1,9 @@
 ﻿{
     "name":  "android-play",
     "version":  "1.0.0",
-    "description":  "Google Play: Engage SDK, polÃ­ticas de Play y actualizaciÃ³n de Play Billing.",
+    "description":  "Google Play: Engage SDK, políticas de Play y actualización de Play Billing.",
     "author":  {
-                   "name":  "Marta JimÃ©nez"
+                   "name":  "Marta Jiménez"
                },
     "keywords":  [
                      "android",

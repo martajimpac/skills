@@ -1,9 +1,9 @@
 ﻿{
     "name":  "flutter",
     "version":  "1.0.0",
-    "description":  "Skills para Flutter/Dart: estructura del proyecto, gestiÃ³n de estado, build, tests y debugging.",
+    "description":  "Skills para Flutter/Dart: estructura del proyecto, gestión de estado, build, tests y debugging.",
     "author":  {
-                   "name":  "Marta JimÃ©nez"
+                   "name":  "Marta Jiménez"
                },
     "keywords":  [
                      "flutter",
