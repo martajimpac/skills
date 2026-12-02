@@ -15,7 +15,7 @@ not implementation details.
 
 - Writing or reviewing unit, integration or Compose UI tests in an Android project.
 - Deciding which kind of test (and which test double) a behavior needs.
-- Building test data, fakes, MockWebServer responses or Hilt test modules.
+- Building test data, fakes, fixtures or Hilt test modules.
 - Running Android test suites.
 
 Related skills — each one has a single responsibility:
@@ -33,9 +33,8 @@ The workflow skills decide *when* to write a test; this skill decides *what kind
 
 1. **Unit tests** verify isolated business logic: use cases, mappers, validators, pure
    extensions and ViewModels with their collaborators replaced by fakes.
-2. **Integration tests** verify interactions between layers: Retrofit + serialization +
-   repository against MockWebServer, Room DAOs, offline-first repositories, ViewModels
-   wired with real use cases and repositories through Hilt.
+2. **Integration tests** verify interactions between layers: Room DAOs, offline-first
+   repositories, ViewModels wired with real use cases and repositories through Hilt.
 3. **UI tests** verify what the user observes and does: each UI state is rendered
    correctly and each interaction calls the right callback.
 4. **Do not duplicate assertions across layers.** A price calculation is asserted in the
@@ -51,6 +50,12 @@ The workflow skills decide *when* to write a test; this skill decides *what kind
    instrumented test, a fake over a mock, a `Content` test over a full-app test.
 8. **No unnecessary abstractions or dependencies.** Add a builder, fake or library only
    when several tests need it or the platform does not cover the need.
+9. **Never test an API endpoint.** A Retrofit interface, its path and HTTP method, the
+   base URL, OkHttp and the serialization library contain no logic of yours: do not test
+   them, with MockWebServer or otherwise. Test the logic that uses the response instead:
+   the mapper (missing, malformed or unknown fields) and the repository's error handling
+   with a fake API. See
+   [references/integration-tests.md](references/integration-tests.md#api-endpoints-do-not-test-them).
 
 ## Choosing the Test Type
 
@@ -58,7 +63,9 @@ The workflow skills decide *when* to write a test; this skill decides *what kind
 |----------------------|-----------|------------|------------|
 | Use case, validator, mapper, pure extension | Unit | `src/test` | JUnit, builders, fakes |
 | ViewModel state and events | Unit | `src/test` | `MainDispatcherRule`, fakes, Turbine |
-| Retrofit API + DTOs + error mapping | Integration (JVM) | `src/test` | MockWebServer, real `Json` and Retrofit |
+| Mapping a response (DTO or raw JSON) to domain models | Unit | `src/test` | JUnit, inline JSON, fixtures in `src/test/resources` |
+| Repository error handling over a remote API | Unit | `src/test` | Fake API implementation |
+| API endpoint (Retrofit interface, path, method, client) | **Not tested** | — | No logic of yours: test the mapper and repository instead |
 | Room DAO | Integration | `src/androidTest` | In-memory Room, Turbine |
 | Repository with network + database | Integration | `src/androidTest` | Hilt, `@TestInstallIn`, MockWebServer, in-memory Room |
 | ViewModel with real use cases and repositories | Integration | `src/androidTest` | Hilt, MockWebServer, `MainDispatcherRule` |
@@ -73,10 +80,10 @@ Follow the project's existing choices (source sets, Robolectric, JUnit version).
 Tests must never call the real API or assert on content the backend can change.
 
 - **Unit tests:** replace repositories with in-memory fakes. Never instantiate Retrofit.
-- **API tests:** run the real Retrofit/OkHttp/serialization stack against
-  **MockWebServer**. Serve inline JSON for small cases and JSON files from test
-  resources (`src/test/resources`) or assets (`src/androidTest/assets`) for full
-  payloads. Saved real responses are good fixtures: copy them into the test sources.
+- **Remote data:** never test the endpoint itself (Testing Standards, rule 9). Feed the
+  mapper inline JSON for small cases and JSON files from test resources
+  (`src/test/resources`) or assets (`src/androidTest/assets`) for full payloads. Saved
+  real responses are good fixtures: copy them into the test sources.
 - **Instrumented tests:** replace the network and data modules with `@TestInstallIn`
   modules that point Retrofit to MockWebServer or bind fake repositories.
 - **Time:** inject a `Clock` and use a fake with a fixed `Instant`. Never assert against
@@ -254,7 +261,8 @@ Before considering a test done:
 
 - [ ] It is the simplest test type that proves the behavior, in the right source set.
 - [ ] It does not depend on the network, real time, locale, order or another test.
-- [ ] Remote data comes from MockWebServer, fakes or fixtures — never the real API.
+- [ ] Remote data comes from fakes, fixtures or MockWebServer — never the real API.
+- [ ] It does not test an API endpoint, Retrofit, OkHttp or the serialization library.
 - [ ] Expected values come from the fixture or from string resources, not copied literals.
 - [ ] Test data is built with builders, mothers or sample states.
 - [ ] Fakes are preferred; mocks only verify meaningful interactions.

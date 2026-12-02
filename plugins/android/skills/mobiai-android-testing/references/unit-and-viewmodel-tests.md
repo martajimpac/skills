@@ -311,5 +311,6 @@ fun `given insufficient stock when increase quantity then emits message event`()
 - `SavedStateHandle`: create it with the initial values (`SavedStateHandle(mapOf("id" to "1"))`)
   and assert the restored state.
 
-API tests with MockWebServer are integration tests even when they run on the JVM: see
-[integration-tests.md](integration-tests.md#api-tests-on-the-jvm).
+Never test an API endpoint. Test the mapper and the repository's error handling with a
+fake API instead: see
+[integration-tests.md](integration-tests.md#api-endpoints-do-not-test-them).

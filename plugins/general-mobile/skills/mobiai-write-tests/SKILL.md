@@ -32,6 +32,7 @@ Apply these on every platform:
 6. **Deterministic and independent**: no real network, real time, locale or test-order dependencies. Remote data comes from fakes, mocks, local servers or versioned fixtures — never from the live API or dynamic backend content.
 7. **Use the simplest appropriate test**: unit before integration before UI; fake before mock.
 8. **No unnecessary abstractions or dependencies**: add a builder, fake or library only when several tests need it.
+9. **Never test an API endpoint**: the endpoint declaration (path, method, base URL), the HTTP client and the serialization library have no logic of yours. Test the code that uses the response instead: the mapper and the repository's error handling with a fake API.
 
 ## Pre-flight: check the Brain for relevant patterns
 
@@ -116,7 +117,10 @@ Don't run `init` autonomously.
    |----------|-----------|
    | Rule, calculation, validation, mapping | Unit test of the use case / validator / mapper |
    | State or event exposed to the UI | Unit test of the ViewModel with fakes |
-   | API parsing, HTTP errors, persistence, cache | Integration test (local server, in-memory database) |
+   | Parsing a response into domain models | Unit test of the mapper (inline JSON or saved fixtures) |
+   | Repository error handling over a remote API | Unit test of the repository with a fake API |
+   | Persistence, cache, offline-first | Integration test (in-memory database, fake or local server) |
+   | API endpoint itself (path, method, HTTP client) | **Do not test** — no logic of yours |
    | What a screen shows for a state, what a tap does | UI test of the stateless screen content |
    | Navigation, back stack, recreation, deep links | UI flow test with the real activity and fake data |
 
@@ -216,7 +220,7 @@ Two more cases (details in the `mobiai-brain` skill):
 
 Use the `mobiai-android-testing` skill: it holds the Android conventions, examples and checklist. Summary:
 
-- **Frameworks**: JUnit 4, `kotlinx-coroutines-test`, Turbine for Flows, MockK only for interaction checks, MockWebServer for HTTP, Compose UI Test for screens, Hilt testing for instrumented tests.
+- **Frameworks**: JUnit 4, `kotlinx-coroutines-test`, Turbine for Flows, MockK only for interaction checks, MockWebServer only to feed repository integration tests (never to test an endpoint), Compose UI Test for screens, Hilt testing for instrumented tests.
 - **Location**: mirror the production package. JVM tests in `app/src/test/`, instrumented tests in `app/src/androidTest/`, helpers shared by both in `app/src/sharedTest/` when the project uses it.
 - **Naming**: JVM tests use backtick Given/When/Then names; instrumented tests use `givenX_whenY_thenZ` (method names with spaces are not supported on Android before API 30).
 

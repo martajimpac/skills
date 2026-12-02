@@ -1,85 +1,60 @@
 # Integration Tests
 
-Integration tests verify that several real layers work together. Only the boundaries
-the test cannot control are replaced: the server (MockWebServer), the database (Room in
-memory) and time.
+Integration tests verify that several real layers with logic of yours work together.
+Only the boundaries the test cannot control are replaced: the server (MockWebServer), the
+database (Room in memory) and time. The server is a boundary, never the subject: do not
+test API endpoints (see below).
 
 | Scope | Source set |
 |-------|------------|
-| Retrofit + serialization + data source/repository mapping | `src/test` (JVM) |
 | Room DAOs | `src/androidTest` |
 | Repository with network + Room through Hilt | `src/androidTest` |
 | ViewModel with real use cases and repositories | `src/androidTest` |
 
-## API tests on the JVM
+## API endpoints: do not test them
 
-They run the real Retrofit, OkHttp and serialization configuration against a local
-server. They are integration tests even though they live in `src/test`.
+A Retrofit interface (`@GET("products")`), the base URL, OkHttp and the serialization
+library contain no logic of yours. A test of the endpoint only repeats its declaration or
+tests the libraries. Never write a test whose subject is the endpoint: its path, its HTTP
+method, the request it sends, whether the client retries, or that the call fails on 4xx,
+5xx, malformed JSON or a dropped connection.
+
+Test the logic around the endpoint, each in its own layer:
+
+| Logic | Test |
+|-------|------|
+| Turning the response into domain models (missing, null, malformed or unknown fields) | Mapper unit test with inline JSON or saved responses from `src/test/resources` |
+| Turning HTTP errors and exceptions into results or domain errors | Repository unit test with a fake API |
+| Cache and offline-first behavior | Repository integration test (below) |
 
 ```kotlin
-class RemoteDataSourceTest {
-    private val server = MockWebServer()
-    private val json = Json { ignoreUnknownKeys = true } // Same configuration as production.
-    private lateinit var dataSource: RemoteDataSource
+class FakeProductApi : ProductApi {
+    var response: () -> Response<List<ProductDto>> = { Response.success(emptyList()) }
+    override suspend fun getProducts() = response()
+}
 
-    @Before
-    fun setUp() {
-        server.start()
-        val retrofit = Retrofit.Builder()
-            .baseUrl(server.url("/"))
-            .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
-            .build()
-        dataSource = RemoteDataSource(retrofit.create(ApiService::class.java))
-    }
-
-    @After
-    fun tearDown() = server.shutdown()
+class ProductRepositoryImplTest {
+    private val api = FakeProductApi()
+    private val repository = ProductRepositoryImpl(api, ProductMapper(), UnconfinedTestDispatcher())
 
     @Test
-    fun `given saved response when getProducts then maps every product`() = runTest {
-        val body = ClassLoader.getSystemResource("products_success.json").readText()
-        server.enqueue(MockResponse().setResponseCode(200).setBody(body))
+    fun `given unsuccessful response when getProducts then returns NotFoundError`() = runTest {
+        api.response = { Response.error(404, "".toResponseBody()) }
 
-        val result = dataSource.getProducts()
-
-        assertEquals(40, result.getOrThrow().size)
+        assertTrue(repository.getProducts().exceptionOrNull() is AppError.NotFoundError)
     }
 
     @Test
-    fun `given 404 when getProducts then returns NotFoundError`() = runTest {
-        server.enqueue(MockResponse().setResponseCode(404))
+    fun `given network failure when getProducts then returns NetworkError`() = runTest {
+        api.response = { throw IOException() }
 
-        val result = dataSource.getProducts()
-
-        assertTrue(result.exceptionOrNull() is AppError.NotFoundError)
-    }
-
-    @Test
-    fun `given malformed json when getProducts then returns UnknownError`() = runTest {
-        server.enqueue(MockResponse().setResponseCode(200).setBody("not json"))
-
-        assertTrue(dataSource.getProducts().exceptionOrNull() is AppError.UnknownError)
-    }
-
-    @Test
-    fun `when getPromotions then sends a GET to the promotions endpoint`() = runTest {
-        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"promotions":[]}"""))
-
-        dataSource.getPromotions()
-
-        val request = server.takeRequest()
-        assertEquals("GET", request.method)
-        assertEquals("/data/promotions.json", request.path)
+        assertTrue(repository.getProducts().exceptionOrNull() is AppError.NetworkError)
     }
 }
 ```
 
-- Reuse the production `Json` and OkHttp configuration (or the same DI provider) so the
-  test catches serialization and client settings; only the base URL changes.
-- Cover success, empty body, `[]`/`null` where relevant, malformed JSON, 4xx, 5xx and
-  connection drops.
-- With OkHttp 5 you may use `mockwebserver3` (`MockResponse.Builder()`); follow what the
-  project already uses.
+Cover each branch of the repository once; do not enumerate status codes or payloads that
+the code handles the same way.
 
 ## Shared infrastructure for instrumented tests
 
@@ -336,5 +311,6 @@ actions); leave detailed calculation cases to the use case unit tests.
 2. `MockWebServerRule` before `HiltAndroidRule` before `MainDispatcherRule`.
 3. No mocks in integration tests.
 4. Real payloads come from versioned JSON assets or resources, never from the live API.
-5. Wait for the state you need with a predicate, and fail on unexpected error states.
-6. Restore global holders (such as the base URL) in `@After` if other tests rely on them.
+5. Never test an API endpoint; the server only feeds data to the logic under test.
+6. Wait for the state you need with a predicate, and fail on unexpected error states.
+7. Restore global holders (such as the base URL) in `@After` if other tests rely on them.
