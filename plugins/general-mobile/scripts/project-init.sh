@@ -1,67 +1,27 @@
 #!/usr/bin/env bash
-# Prepara un proyecto mobile cuando se instala o se actualiza el plugin general-mobile
-# (Claude Code o Cursor):
+# Prepara un proyecto mobile con el plugin general-mobile (Claude Code o Cursor).
+# Lo lanza a mano el comando /mobile-init; ya no hay hook ni monitor automático.
 #   1. Copia los agentes SDD del plugin a .claude/agents (Claude Code) o .cursor/agents (Cursor).
 #   2. Inicializa MobiAI Brain (init + scan) y Graph si MobiAI está instalado.
 #   3. Pone las reglas de RULES.md del plugin al principio de AGENTS.md (lo crea si no existe).
 #
-# No existe un evento de "plugin instalado/actualizado". En Claude Code lo lanza un
-# monitor del plugin (monitors/monitors.json), que arranca al iniciar la sesión y al
-# instalar, actualizar o recargar plugins, y como respaldo el hook UserPromptSubmit.
-# Este script decide comparando la versión
-# del plugin con la marca guardada en el proyecto (.claude/general-mobile.version o
-# .cursor/general-mobile.version):
-#   - sin marca        -> instalación: hace los tres pasos.
-#   - otra versión     -> actualización: actualiza agentes y AGENTS.md, y completa MobiAI
-#                         si falta algo (nunca lo reinicializa).
-#   - misma versión    -> no hace nada.
-# Al actualizar, un agente solo se sobrescribe si no se ha modificado a mano desde que
-# lo copió el plugin (se comprueba con el hash guardado en la marca).
+# Guarda la versión aplicada en .claude/general-mobile.version (o .cursor/...). Si ya
+# existe, trata la ejecución como actualización: sobrescribe solo los agentes que no se
+# han modificado a mano desde que los copió el plugin (hash guardado en la marca),
+# actualiza AGENTS.md y completa MobiAI si falta algo (nunca lo reinicializa).
 #
 # Uso: project-init.sh [claude|cursor] [ruta-del-proyecto]
-#   Con ruta (monitor) no se lee stdin; sin ruta (hooks) la ruta sale del JSON del hook.
-# Forzar de nuevo: borrar la marca. Desactivar: SDD_AGENTS_AUTO_COPY=0 (agentes) /
-#   MOBIAI_AUTO_INIT=0 (MobiAI) / AGENTS_MD_AUTO_RULES=0 (AGENTS.md).
+# Saltar pasos: SDD_AGENTS_AUTO_COPY=0 (agentes) / MOBIAI_AUTO_INIT=0 (MobiAI) /
+#   AGENTS_MD_AUTO_RULES=0 (AGENTS.md).
 
 client="${1:-claude}"
 plugin_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cr="$(printf '\r')"
 
-arg_root="${2:-}"
+say() { echo "$*"; }
 
-# Los hooks reciben JSON por stdin (Claude Code y Cursor). El monitor pasa la ruta
-# como argumento y no se lee stdin, que podría quedarse abierto.
-stdin_json=""
-if [ -z "$arg_root" ] && [ ! -t 0 ]; then
-  stdin_json="$(cat)"
-fi
-json_field() {
-  printf '%s' "$stdin_json" | tr -d '\n' \
-    | sed -n "s/.*\"$1\"[[:space:]]*:[[:space:]]*\"\([^\"]*\)\".*/\1/p"
-}
-
-# Cursor espera JSON por stdout; los mensajes van a stderr.
-say() {
-  if [ "$client" = "cursor" ]; then echo "$*" >&2; else echo "$*"; fi
-}
-finish() {
-  [ "$client" = "cursor" ] && echo '{}'
-  exit 0
-}
-
-root="${arg_root:-${CLAUDE_PROJECT_DIR:-${CURSOR_PROJECT_DIR:-}}}"
-if [ -z "$root" ] && [ -n "$stdin_json" ]; then
-  # Primer elemento de "workspace_roots": [...]
-  root="$(printf '%s' "$stdin_json" | tr -d '\n' \
-    | sed -n 's/.*"workspace_roots"[[:space:]]*:[[:space:]]*\[[[:space:]]*"\([^"]*\)".*/\1/p' \
-    | sed 's/\\\\/\\/g')"
-  # Rutas tipo /c:/Users/... -> c:/Users/...
-  case "$root" in /[A-Za-z]:*) root="${root#/}" ;; esac
-fi
-[ -z "$root" ] && [ "$client" != "cursor" ] && root="$(json_field cwd | sed 's/\\\\/\\/g')"
-[ -z "$root" ] && [ "$client" != "cursor" ] && root="$PWD"
-[ -n "$root" ] || finish
-cd "$root" 2>/dev/null || finish
+root="${2:-${CLAUDE_PROJECT_DIR:-${CURSOR_PROJECT_DIR:-$PWD}}}"
+cd "$root" 2>/dev/null || { say "general-mobile: no se puede abrir el proyecto '$root'."; exit 1; }
 
 # Solo en proyectos móviles, para no tocar carpetas cualquiera.
 is_mobile_project() {
@@ -76,7 +36,10 @@ is_mobile_project() {
   [ -f package.json ] && grep -q '"react-native"' package.json && return 0
   return 1
 }
-is_mobile_project || finish
+if ! is_mobile_project; then
+  say "general-mobile: '$root' no parece un proyecto mobile (Android/KMP, iOS, Flutter o React Native); no se ha hecho nada."
+  exit 1
+fi
 
 # Versión del plugin y marca del proyecto.
 if [ "$client" = "cursor" ]; then
@@ -90,24 +53,6 @@ plugin_version="$(tr -d '\n' < "$manifest" 2>/dev/null \
 marker="$client_dir/general-mobile.version"
 installed_version=""
 [ -f "$marker" ] && installed_version="$(sed -n 's/^version=//p' "$marker" | tr -d "$cr")"
-
-[ -n "$installed_version" ] && [ "$installed_version" = "$plugin_version" ] && finish
-
-# Bloqueo para que el monitor y el hook no preparen el proyecto a la vez. Un
-# bloqueo de más de 15 minutos se considera abandonado.
-lock="$client_dir/.general-mobile.lock"
-mkdir -p "$client_dir"
-if ! mkdir "$lock" 2>/dev/null; then
-  if [ -n "$(find "$lock" -maxdepth 0 -mmin +15 2>/dev/null)" ]; then
-    rm -rf "$lock" && mkdir "$lock" 2>/dev/null || finish
-  else
-    finish
-  fi
-fi
-trap 'rm -rf "$lock"' EXIT
-# Otro proceso pudo terminar justo antes de tomar el bloqueo.
-[ -f "$marker" ] && installed_version="$(sed -n 's/^version=//p' "$marker" | tr -d "$cr")"
-[ "$installed_version" = "$plugin_version" ] && finish
 
 if [ -z "$installed_version" ]; then mode="install"; else mode="update"; fi
 
@@ -211,7 +156,9 @@ fi
 mkdir -p "$client_dir" && printf '%s\n' "${new_marker[@]}" > "$marker"
 
 if [ "$mode" = "install" ]; then
-  say "general-mobile $plugin_version instalado en el proyecto:"
+  say "general-mobile $plugin_version preparado en el proyecto:"
+elif [ "$installed_version" = "$plugin_version" ]; then
+  say "general-mobile $plugin_version revisado en el proyecto:"
 else
   say "general-mobile actualizado de $installed_version a $plugin_version en el proyecto:"
 fi
@@ -220,4 +167,4 @@ if [ ${#done_items[@]} -gt 0 ]; then
 else
   say "  - todo estaba ya al día"
 fi
-finish
+exit 0

@@ -1,7 +1,7 @@
 ﻿{
     "name":  "general-mobile",
     "version":  "1.5.6",
-    "description":  "Flujo de trabajo mobile multiplataforma: SDD con sus agentes (requirements-analyst, android-architect, android-developer, code-reviewer, test-reviewer), skills MobiAI (TDD, debugging, verificaciÃ³n, PRs, crashes, Brain, Graph) y React Native. En cada proyecto mobile nuevo copia los agentes SDD a .claude/agents, pone las reglas de RULES.md al principio de AGENTS.md e inicializa MobiAI Brain y Graph.",
+    "description":  "Flujo de trabajo mobile multiplataforma: SDD con sus agentes (requirements-analyst, android-architect, android-developer, code-reviewer, test-reviewer), skills MobiAI (TDD, debugging, verificaciÃ³n, PRs, crashes, Brain, Graph) y React Native. Con el comando /mobile-init copia los agentes SDD a .claude/agents, pone las reglas de RULES.md al principio de AGENTS.md e inicializa MobiAI Brain y Graph.",
     "author":  {
                    "name":  "Marta JimÃ©nez"
                },

@@ -57,6 +57,111 @@ function Get-IgnoredNames($Config) {
     return $set
 }
 
+function Normalize-ModifiedSkillEntry([string]$Value) {
+    if ([string]::IsNullOrWhiteSpace($Value)) { return '' }
+    return $Value.Trim().Replace('\', '/').Trim('/').ToLowerInvariant()
+}
+
+function Get-ModifiedSkillEntry([object]$Config, [string]$PluginName, [string]$SkillName) {
+    $exact = (Normalize-ModifiedSkillEntry ($PluginName + '/' + $SkillName))
+    $short = (Normalize-ModifiedSkillEntry $SkillName)
+    foreach ($entry in @($Config.modifiedSkills)) {
+        $normalized = Normalize-ModifiedSkillEntry ([string]$entry)
+        if ($normalized -and ($normalized -eq $exact -or $normalized -eq $short)) { return [string]$entry }
+    }
+    return $null
+}
+
+function Save-ModifiedSkillsConfig([object]$Config, [string[]]$Entries) {
+    try {
+        $configToSave = Get-Content -LiteralPath $ConfigPath -Raw | ConvertFrom-Json
+        $clean = @($Entries | ForEach-Object { ([string]$_).Trim() } | Where-Object { $_ } | Sort-Object -Unique)
+        if ($configToSave.PSObject.Properties['modifiedSkills']) { $configToSave.modifiedSkills = $clean }
+        else { $configToSave | Add-Member -NotePropertyName modifiedSkills -NotePropertyValue $clean }
+        $tempFile = "$ConfigPath.tmp-$([guid]::NewGuid().ToString('N'))"
+        $configToSave | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath $tempFile -Encoding UTF8
+        Move-Item -LiteralPath $tempFile -Destination $ConfigPath -Force
+        if ($Config.PSObject.Properties['modifiedSkills']) { $Config.modifiedSkills = $clean }
+        else { $Config | Add-Member -NotePropertyName modifiedSkills -NotePropertyValue $clean }
+        return $true
+    } catch {
+        Say "No se pudo guardar modifiedSkills en config.json: $($_.Exception.Message)" 'Red'
+        return $false
+    }
+}
+
+function Get-ModifiedSkillSourceState {
+    $stateDir = Join-Path $Root 'state'
+    $stateFile = Join-Path $stateDir 'modified-skills-source-hashes.json'
+    $state = @{}
+    if (Test-Path -LiteralPath $stateFile -PathType Leaf) {
+        try {
+            $loaded = Get-Content -LiteralPath $stateFile -Raw | ConvertFrom-Json
+            foreach ($property in $loaded.PSObject.Properties) { $state[$property.Name] = [string]$property.Value }
+        } catch { Say "No se pudo leer el estado de modifiedSkills; se inicializarán las huellas." 'Yellow' }
+    }
+    return ,@{ Data = $state; Path = $stateFile }
+}
+
+function Save-ModifiedSkillSourceState($State) {
+    try {
+        $parent = Split-Path -Parent $State.Path
+        New-Item -ItemType Directory -Path $parent -Force | Out-Null
+        ([PSCustomObject]$State.Data) | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $State.Path -Encoding UTF8
+    } catch { Say "No se pudo guardar el historial de fuentes de modifiedSkills: $($_.Exception.Message)" 'Yellow' }
+}
+
+function Resolve-ModifiedSkillUpdate([object]$Config, [string]$PluginName, [string]$SkillName, [string]$Source, [string]$Destination, $SourceState) {
+    $entry = Get-ModifiedSkillEntry -Config $Config -PluginName $PluginName -SkillName $SkillName
+    if (-not $entry) { return 'normal' }
+
+    $key = (Normalize-ModifiedSkillEntry ($PluginName + '/' + $SkillName))
+    $sourceHash = Get-DirectoryFingerprint -Path $Source
+    if (-not $sourceHash) { Say "No se pudo calcular la huella de origen de $PluginName/$SkillName; se conserva la copia local." 'Yellow'; return 'keep' }
+
+    if (-not $SourceState.Data.ContainsKey($key)) {
+        # Primera ejecución tras marcar la Skill: registra el estado actual de la
+        # fuente como referencia. No sobrescribe la personalización local.
+        $SourceState.Data[$key] = $sourceHash
+        Save-ModifiedSkillSourceState -State $SourceState
+        Say "Skill protegida por modifiedSkills: $PluginName/$SkillName. Se ha registrado la versión actual de la fuente; se conserva tu copia local." 'Yellow'
+        return 'keep'
+    }
+
+    if ([string]$SourceState.Data[$key] -eq $sourceHash) {
+        Say "Skill local protegida; la fuente no ha cambiado: $PluginName/$SkillName" 'DarkGray'
+        return 'keep'
+    }
+
+    Write-Host ''
+    Write-Host "La fuente de '$PluginName/$SkillName' ha cambiado, pero está protegida por modifiedSkills." -ForegroundColor Yellow
+    Write-Host '  [A] Aplicar la actualización de la fuente (reemplaza tus cambios locales y retira la protección)' -ForegroundColor Cyan
+    Write-Host '  [M] Mantener mi versión local (posponer esta actualización)' -ForegroundColor Cyan
+    while ($true) {
+        $choice = (Read-Host '¿Qué quieres hacer? [A/M]').Trim().ToUpperInvariant()
+        if ($choice -eq 'A') {
+            Copy-SkillSafely -Source $Source -Destination $Destination -WhatIf ([bool]$Config.dryRun)
+            if (-not $Config.dryRun) {
+                $SourceState.Data[$key] = $sourceHash
+                $remaining = @($Config.modifiedSkills | Where-Object { (Normalize-ModifiedSkillEntry ([string]$_)) -ne (Normalize-ModifiedSkillEntry $entry) })
+                if (-not (Save-ModifiedSkillsConfig -Config $Config -Entries $remaining)) { return 'keep' }
+                Save-ModifiedSkillSourceState -State $SourceState
+            }
+            Say "Actualización de fuente aplicada: $PluginName/$SkillName" 'Green'
+            return 'updated'
+        }
+        if ($choice -eq 'M') {
+            if (-not $Config.dryRun) {
+                $SourceState.Data[$key] = $sourceHash
+                Save-ModifiedSkillSourceState -State $SourceState
+            }
+            Say "Se conserva tu versión local. IAS volverá a avisar cuando la fuente vuelva a cambiar: $PluginName/$SkillName" 'Yellow'
+            return 'keep'
+        }
+        Write-Host 'Opción no válida. Escribe A o M.' -ForegroundColor Red
+    }
+}
+
 function Copy-SkillSafely([string]$Source, [string]$Destination, [bool]$WhatIf) {
     if ($WhatIf) { Say "WHATIF: $Destination <= $Source" "Yellow"; return }
     $parent = Split-Path -Parent $Destination
@@ -401,6 +506,7 @@ function Update-IASRepositoryReadme([string]$RepoRoot) {
         if (Test-Path -LiteralPath (Join-Path $pluginDirs[$i].FullName 'skills') -PathType Container) { $treeLines += ($subPrefix + '├── skills/') }
         if (Test-Path -LiteralPath (Join-Path $pluginDirs[$i].FullName 'agents') -PathType Container) { $treeLines += ($subPrefix + '├── agents/') }
         if (Test-Path -LiteralPath (Join-Path $pluginDirs[$i].FullName 'hooks') -PathType Container) { $treeLines += ($subPrefix + '├── hooks/') }
+        if (Test-Path -LiteralPath (Join-Path $pluginDirs[$i].FullName 'commands') -PathType Container) { $treeLines += ($subPrefix + '├── commands/') }
         if (Test-Path -LiteralPath (Join-Path $pluginDirs[$i].FullName 'scripts') -PathType Container) { $treeLines += ($subPrefix + '└── scripts/') }
     }
     $treeLines += '```'
@@ -423,11 +529,21 @@ function Update-IASRepositoryReadme([string]$RepoRoot) {
         $pluginLines += ('| `' + $pluginDir.Name + '` | ' + $skillDirs.Count + ' | ' + $agentCount + ' | ' + $detail + ' |')
         $installLines += ('/plugin install ' + $pluginDir.Name + '@ia-skills')
     }
-    $installLines += @('```', '', '### Mantenimiento automático con IAS', '', 'Ejecuta `ias update` para actualizar MobiAI, sincronizar las Skills existentes, importar Skills nuevas, sincronizar la estructura completa de los plugins locales (incluidos agentes, hooks, scripts y recursos), crear los manifiestos `plugin.json` que falten, registrar los plugins en `marketplace.json`, actualizar esta sección del README, incrementar las versiones PATCH modificadas y publicar los cambios mediante Git.', '', '`config.json` es configuración local y no se publica. IAS limita el commit a los plugins, el marketplace, este README y los archivos de código IAS gestionados; no incluye configuraciones personales.', '')
+    $installLines += @('```', '', '### Mantenimiento automático con IAS', '', 'Ejecuta `ias update` para actualizar MobiAI, sincronizar las Skills existentes, importar Skills nuevas, sincronizar la estructura completa de los plugins locales (incluidos agentes, comandos, hooks, scripts y recursos), crear los manifiestos `plugin.json` que falten, registrar los plugins en `marketplace.json`, actualizar esta sección del README, incrementar las versiones PATCH modificadas y publicar los cambios mediante Git.', '', '`config.json` es configuración local y no se publica. Usa `ignoredSkills` para excluir Skills y `modifiedSkills` para proteger Skills personalizadas: cuando cambie su fuente, IAS te preguntará si quieres aplicar la actualización o conservar tu versión local. Puedes indicar `plugin/skill` o solo el nombre de la Skill. IAS limita el commit a los plugins, el marketplace, este README y los archivos de código IAS gestionados; no incluye configuraciones personales.', '')
     $pluginSection = ($pluginLines + $installLines) -join "`r`n"
 
-    if ($readme -match '(?s)## Estructura\s*.*?(?=\r?\n## Plugins)') {
-        $readme = [regex]::Replace($readme, '(?s)## Estructura\s*.*?(?=\r?\n## Plugins)', [System.Text.RegularExpressions.MatchEvaluator]{ param($m) $structure }, 1)
+    # Actualiza exclusivamente el bloque de árbol dentro de ## Estructura.
+    # No uses ## Plugins como delimitador: puede haber una guía extensa entre
+    # ambas secciones y nunca debe eliminarse al refrescar el árbol.
+    $structurePattern = '(?s)## Estructura[ \t]*\r?\n[ \t]*\r?\n```text[ \t]*\r?\n.*?\r?\n```(?=\r?\n|$)'
+    $structureMatch = [regex]::Match($readme, $structurePattern)
+    if ($structureMatch.Success) {
+        $readme = [regex]::Replace($readme, $structurePattern, [System.Text.RegularExpressions.MatchEvaluator]{ param($m) $structure }, 1)
+    } elseif ($readme -match '(?m)^## Estructura[ \t]*$') {
+        # Si el README tiene el encabezado pero no el bloque esperado, añade el
+        # árbol debajo del encabezado y conserva intacto todo el contenido previo.
+        $treeBody = @($treeLines | Select-Object -Skip 1) -join "`r`n"
+        $readme = [regex]::Replace($readme, '(?m)^## Estructura[ \t]*$', [System.Text.RegularExpressions.MatchEvaluator]{ param($m) $m.Value + "`r`n`r`n" + $treeBody }, 1)
     } else {
         $readme = $structure + "`r`n`r`n" + $readme
     }
@@ -1134,8 +1250,10 @@ function Invoke-Update {
     }
 
     $ignored = Get-IgnoredNames -Config $cfg
+    $modifiedSourceState = Get-ModifiedSkillSourceState
     $pluginDirs = @(Get-ChildItem -LiteralPath $plugins -Directory)
     $updated = 0
+    $modifiedKept = 0
     $updatedSkills = @()
     $ignoredCount = 0
     $notFound = @()
@@ -1161,6 +1279,18 @@ function Invoke-Update {
             }
 
             $source = $matches[0].Path
+            $modifiedDecision = Resolve-ModifiedSkillUpdate -Config $cfg -PluginName $plugin.Name -SkillName $skill.Name -Source $source -Destination $skill.FullName -SourceState $modifiedSourceState
+            if ($modifiedDecision -eq 'keep') {
+                $modifiedKept++
+                continue
+            }
+            if ($modifiedDecision -eq 'updated') {
+                if (-not $cfg.dryRun) {
+                    $updated++
+                    $updatedSkills += [PSCustomObject]@{ Plugin = $plugin.Name; Skill = $skill.Name; Source = $source }
+                }
+                continue
+            }
             Copy-SkillSafely -Source $source -Destination $skill.FullName -WhatIf ([bool]$cfg.dryRun)
             if (-not $cfg.dryRun) {
                 $updated++
@@ -1170,7 +1300,7 @@ function Invoke-Update {
     }
 
     $newSkillsAdded = Process-NewSkills -Config $cfg -PluginsPath $plugins -SourceSkills $sourceSkills -Ignored $ignored
-    Say "Resumen: sincronizadas=$updated; nuevas añadidas=$newSkillsAdded; ignoradas=$ignoredCount; sin fuente=$($notFound.Count)" "Green"
+    Say "Resumen: sincronizadas=$updated; protegidas modifiedSkills=$modifiedKept; nuevas añadidas=$newSkillsAdded; ignoradas=$ignoredCount; sin fuente=$($notFound.Count)" "Green"
     if (-not $cfg.dryRun) {
         Sync-UpdatedSkillsToRepository -Config $cfg -UpdatedSkills $updatedSkills -LocalPluginsPath $plugins
         # Las carpetas ~/.ias/plugins son la copia de trabajo de IAS. Sincronizar
@@ -1211,7 +1341,8 @@ switch ($Command.ToLowerInvariant()) {
     }
     "help" { 
         Write-Host "IAS - Skills updater"
-        Write-Host "  ias update  Actualiza orígenes, sincroniza Skills y pregunta dónde colocar Skills nuevas"
+        Write-Host "  ias update  Actualiza fuentes, sincroniza Skills y consulta cambios en modifiedSkills"
+        Write-Host "  modifiedSkills en config.json protege Skills personalizadas y pregunta antes de aplicar cambios de su fuente."
         Write-Host "  ias status  Comprueba rutas configuradas"
         Write-Host "  ias help    Muestra esta ayuda"
     }
