@@ -199,13 +199,6 @@ fun `formatPrice throws when amount is negative`() { ... }
 - No Android framework in unit tests — use Robolectric only if absolutely needed
 - Mock external dependencies (repositories, APIs, DAOs)
 - Test ViewModels with `MainDispatcherRule` or `Dispatchers.setMain()`
-- **UI tests never hardcode user-facing texts.** Any text the app takes from string
-  resources (labels, buttons, errors, content descriptions, formatted strings) must be
-  read in the test with `getString(R.string.x, args)` from the target context (or with
-  `composeRule.activity.getString`), reusing a single helper of the test source set.
-  Literals are only allowed for data the test supplies itself (typed input, fake API or
-  fixture contents). See `mobiai-android-testing` → "User-facing texts come from string
-  resources", and check this before running the tests.
 
 ### iOS (Swift)
 

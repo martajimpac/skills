@@ -157,33 +157,6 @@ dependencies {
 }
 ```
 
-### User-facing texts come from string resources
-
-Never hardcode in a test a text that the app reads from `res/values/strings.xml`
-(labels, buttons, titles, errors, content descriptions, formatted strings). Read it
-from the resource, so the test checks the text the app really shows and does not
-break when the copy or the locale changes.
-
-- Put one helper in the instrumented test source set and reuse it:
-
-```kotlin
-// app/src/androidTest/java/<package>/StringResources.kt
-fun string(@StringRes id: Int, vararg formatArgs: Any): String =
-    InstrumentationRegistry.getInstrumentation().targetContext.getString(id, *formatArgs)
-```
-
-- With `createAndroidComposeRule<MyActivity>()` you can also use
-  `composeRule.activity.getString(R.string.x)`.
-- Formatted strings: pass the arguments (`string(R.string.min_required, 3)`), never the
-  already formatted text.
-- If several test classes use the same texts, group them in one shared object of the
-  test source set (for example `LoginTexts`) instead of repeating constants.
-- Literals are only acceptable for **data the test supplies itself**: values typed by
-  the user, fake API or fixture contents (for example rule texts from a fake config).
-- Before finishing, search the tests for string literals passed to `onNodeWithText`,
-  `onNodeWithContentDescription`, `hasText`, `hasContentDescription`, `withText`, etc.,
-  and check that none of them duplicates a string resource.
-
 ### Test Structure
 
 ```kotlin
@@ -197,16 +170,16 @@ class MyScreenTest {
             MyScreen(state = MyState(text = ""))
         }
 
-        composeRule.onNodeWithText(string(R.string.submit)).assertIsNotEnabled()
+        composeRule.onNodeWithText("Submit").assertIsNotEnabled()
     }
 
     @Test
     fun errorMessage_isDisplayed_whenStateIsError() {
         composeRule.setContent {
-            MyScreen(state = MyState(error = MyError.Network))
+            MyScreen(state = MyState(error = "Something went wrong"))
         }
 
-        composeRule.onNodeWithText(string(R.string.error_network)).assertIsDisplayed()
+        composeRule.onNodeWithText("Something went wrong").assertIsDisplayed()
     }
 }
 ```
@@ -217,7 +190,7 @@ class MyScreenTest {
 @Test
 fun clickSubmit_showsConfirmation() {
     onView(withId(R.id.btn_submit)).perform(click())
-    onView(withText(R.string.confirmed)).check(matches(isDisplayed()))
+    onView(withText("Confirmed")).check(matches(isDisplayed()))
 }
 ```
 
