@@ -4,14 +4,14 @@
     "name": "Marta Jiménez"
   },
   "metadata": {
-    "description": "Marketplace personal de skills y agentes para Cursor: mobile general, Android, vídeo, KMP, iOS y Flutter.",
+    "description": "Marketplace personal de skills y agentes para Cursor: mobile general, Android (básico y plugins especializados), vídeo, KMP, iOS y Flutter.",
     "version": "1.3.0"
   },
   "plugins": [
     {
       "name": "general-mobile",
       "source": "./plugins/general-mobile",
-      "description": "Flujo de trabajo mobile multiplataforma: SDD con sus agentes, skills MobiAI y React Native. Copia los agentes SDD a cada proyecto mobile nuevo, pone las reglas de RULES.md al principio de AGENTS.md e inicializa MobiAI Brain y Graph.",
+      "description": "Flujo de trabajo mobile multiplataforma: SDD con sus agentes, skills MobiAI y React Native. Con el comando /mobile-init copia los agentes SDD a .cursor/agents, pone las reglas de RULES.md al principio de AGENTS.md e inicializa MobiAI Brain y Graph.",
       "version": "1.5.6",
       "category": "development"
     },
@@ -20,6 +20,34 @@
       "source": "./plugins/android",
       "description": "Skills y agentes para Android: Compose, coroutines, navegación, rendimiento, seguridad, Play, Wear OS, XR, IA on-device, build, tests y dispositivo.",
       "version": "2.0.1",
+      "category": "development"
+    },
+    {
+      "name": "android-ai",
+      "source": "./plugins/android-ai",
+      "description": "IA en el dispositivo para Android: LiteRT, LiteRT-LM y ML Kit GenAI.",
+      "version": "1.0.0",
+      "category": "development"
+    },
+    {
+      "name": "android-migration",
+      "source": "./plugins/android-migration",
+      "description": "Migración de proyectos Android antiguos: AGP 9 y de vistas XML a Jetpack Compose.",
+      "version": "1.0.0",
+      "category": "development"
+    },
+    {
+      "name": "android-play",
+      "source": "./plugins/android-play",
+      "description": "Google Play: Engage SDK, políticas de Play y actualización de Play Billing.",
+      "version": "1.0.0",
+      "category": "development"
+    },
+    {
+      "name": "android-wear-xr",
+      "source": "./plugins/android-wear-xr",
+      "description": "Android para relojes y gafas: Wear OS, widgets, hardware proyectado y Jetpack Compose Glimmer.",
+      "version": "1.0.0",
       "category": "development"
     },
     {

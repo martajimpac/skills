@@ -346,6 +346,36 @@ function Update-MarketplaceVersion([string]$MarketplacePath, [string[]]$Names, [
     return $false
 }
 
+# Cursor usa sus propios manifiestos (.cursor-plugin). Se reemplaza solo el valor
+# de "version" para conservar su formato (JSON con 2 espacios y sin BOM).
+function Set-JsonVersionText([string]$Path, [string]$Pattern, [string]$NewVersion) {
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return $false }
+    $text = [System.IO.File]::ReadAllText($Path, [System.Text.Encoding]::UTF8)
+    $regex = [regex]::new($Pattern)
+    $match = $regex.Match($text)
+    if (-not $match.Success -or $match.Groups['v'].Value -eq $NewVersion) { return $false }
+    $group = $match.Groups['v']
+    $updated = $text.Substring(0, $group.Index) + $NewVersion + $text.Substring($group.Index + $group.Length)
+    [System.IO.File]::WriteAllText($Path, $updated, (New-Object System.Text.UTF8Encoding($false)))
+    return $true
+}
+
+function Sync-CursorPluginVersion([string]$RepoRoot, [string]$PluginName, [string]$NewVersion) {
+    $changed = @()
+    $cursorManifest = Join-Path $RepoRoot "plugins\$PluginName\.cursor-plugin\plugin.json"
+    if (Set-JsonVersionText -Path $cursorManifest -Pattern '"version"\s*:\s*"(?<v>[^"]*)"' -NewVersion $NewVersion) {
+        $changed += "plugins/$PluginName/.cursor-plugin/plugin.json"
+    }
+    $cursorMarket = Join-Path $RepoRoot ".cursor-plugin\marketplace.json"
+    $entryPattern = '"name"\s*:\s*"' + [regex]::Escape($PluginName) + '"[^{}]*?"version"\s*:\s*"(?<v>[^"]*)"'
+    if (Set-JsonVersionText -Path $cursorMarket -Pattern $entryPattern -NewVersion $NewVersion) {
+        $changed += ".cursor-plugin/marketplace.json"
+    }
+    if ($changed.Count -gt 0) {
+        Say "Cursor sincronizado con plugin.json: $PluginName $NewVersion ($($changed -join ', '))" "Green"
+    }
+}
+
 function Sync-UpdatedSkillsToRepository($Config, [object[]]$UpdatedSkills, [string]$LocalPluginsPath) {
     if (-not $UpdatedSkills -or $UpdatedSkills.Count -eq 0) { return }
     $candidateRoots = @()
@@ -599,8 +629,8 @@ function Invoke-AutomaticPluginVersionBumps($Config, [string]$PluginsPath) {
     $changedPlugins = @()
 
     foreach ($file in $changedFiles) {
-        if ($file -notmatch '(^|/)\.claude-plugin/plugin\.json$' -and
-            $file -notmatch '^\.claude-plugin/marketplace\.json$' -and
+        if ($file -notmatch '(^|/)\.(claude|cursor)-plugin/plugin\.json$' -and
+            $file -notmatch '^\.(claude|cursor)-plugin/marketplace\.json$' -and
             $file.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) {
             $remainder = $file.Substring($prefix.Length)
             $pluginName = ($remainder -split '/', 2)[0]
@@ -733,6 +763,7 @@ function Invoke-AutomaticPluginVersionBumps($Config, [string]$PluginsPath) {
             if (Update-MarketplaceVersion -MarketplacePath $marketplacePath -Names $namesForSync -NewVersion $manifestVersion) {
                 Say "marketplace.json sincronizado con plugin.json: $pluginName $manifestVersion" "Green"
             }
+            Sync-CursorPluginVersion -RepoRoot $repoRoot -PluginName $pluginName -NewVersion $manifestVersion
         } catch {
             Say "No se pudo sincronizar marketplace.json para '$pluginName': $($_.Exception.Message)" "Yellow"
         }
@@ -1078,7 +1109,7 @@ function Invoke-AutomaticGitCommitPush([string]$RepoRoot) {
         return
     }
     if (-not [string]::IsNullOrWhiteSpace($stagedList.StdOut)) {
-        $managedPaths = @("plugins", ".claude-plugin/marketplace.json")
+        $managedPaths = @("plugins", ".claude-plugin/marketplace.json", ".cursor-plugin/marketplace.json")
         foreach ($optionalPath in @("README.md", "ias-core.ps1", "bin/ias-core.ps1", "Install-IAS.ps1")) {
             if (Test-Path -LiteralPath (Join-Path $RepoRoot ($optionalPath.Replace('/', '\')))) { $managedPaths += $optionalPath }
         }
@@ -1099,7 +1130,7 @@ function Invoke-AutomaticGitCommitPush([string]$RepoRoot) {
     }
 
     # Añadir plugins, marketplace, documentación y código IAS. Nunca incluir config.json.
-    $managedPaths = @("plugins", ".claude-plugin/marketplace.json")
+    $managedPaths = @("plugins", ".claude-plugin/marketplace.json", ".cursor-plugin/marketplace.json")
     foreach ($optionalPath in @("README.md", "ias-core.ps1", "bin/ias-core.ps1", "Install-IAS.ps1")) {
         if (Test-Path -LiteralPath (Join-Path $RepoRoot ($optionalPath.Replace('/', '\')))) { $managedPaths += $optionalPath }
     }
