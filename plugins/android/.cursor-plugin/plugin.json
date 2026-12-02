@@ -1,6 +1,6 @@
 {
   "name": "android",
-  "version": "2.0.4",
+  "version": "2.0.5",
   "description": "Skills y agentes para apps Android con Compose: UI adaptable, coroutines, navegación, arquitectura, seguridad, rendimiento, CameraX, widgets con Glance, credenciales, verificación de email, build, tests y dispositivo.",
   "author": {
     "name": "Marta Jiménez"

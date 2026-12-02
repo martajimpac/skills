@@ -12,14 +12,14 @@
                         "name":  "general-mobile",
                         "source":  "./plugins/general-mobile",
                         "description":  "Flujo de trabajo mobile multiplataforma: SDD con sus agentes (requirements-analyst, android-architect, android-developer, code-reviewer), skills MobiAI (TDD, debugging, verificación, PRs, crashes, Brain, Graph) y React Native. Con el comando /mobile-init copia los agentes SDD a .claude/agents, pone las reglas de RULES.md al principio de AGENTS.md e inicializa MobiAI Brain y Graph.",
-                        "version":  "1.5.9",
+                        "version":  "1.5.10",
                         "category":  "development"
                     },
                     {
                         "name":  "android",
                         "source":  "./plugins/android",
                         "description":  "Skills y agentes para apps Android con Compose: UI adaptable, coroutines, navegación, arquitectura, seguridad, rendimiento, CameraX, widgets con Glance, credenciales, verificación de email, build, tests y dispositivo.",
-                        "version":  "2.0.4",
+                        "version":  "2.0.5",
                         "category":  "development"
                     },
                     {
