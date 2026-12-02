@@ -56,6 +56,11 @@ The workflow skills decide *when* to write a test; this skill decides *what kind
    the mapper (missing, malformed or unknown fields) and the repository's error handling
    with a fake API. See
    [references/integration-tests.md](references/integration-tests.md#api-endpoints-do-not-test-them).
+10. **Fakes only in unit tests.** Integration tests and flow tests through the real
+    activity use the real implementations of the app's classes (repositories, data
+    sources, use cases). They replace only what is outside the app: the server with
+    MockWebServer, the database with in-memory Room and time with a fixed `Clock`. If a
+    test needs a fake of an app class, it is a unit test.
 
 ## Choosing the Test Type
 
@@ -70,7 +75,7 @@ The workflow skills decide *when* to write a test; this skill decides *what kind
 | Repository with network + database | Integration | `src/androidTest` | Hilt, `@TestInstallIn`, MockWebServer, in-memory Room |
 | ViewModel with real use cases and repositories | Integration | `src/androidTest` | Hilt, MockWebServer, `MainDispatcherRule` |
 | One screen's rendering and callbacks | UI | `src/androidTest` (or `src/test` with Robolectric if the project already uses it) | `createAndroidComposeRule<ComponentActivity>()`, `XxxContent` |
-| Activity, navigation, back stack, recreation | UI / flow | `src/androidTest` | `createAndroidComposeRule<MainActivity>()`, Hilt fakes |
+| Activity, navigation, back stack, recreation | UI / flow | `src/androidTest` | `createAndroidComposeRule<MainActivity>()`, Hilt, MockWebServer |
 
 Follow the project's existing choices (source sets, Robolectric, JUnit version). Use
 `testing-setup` when the infrastructure itself is missing.
@@ -85,7 +90,8 @@ Tests must never call the real API or assert on content the backend can change.
   (`src/test/resources`) or assets (`src/androidTest/assets`) for full payloads. Saved
   real responses are good fixtures: copy them into the test sources.
 - **Instrumented tests:** replace the network and data modules with `@TestInstallIn`
-  modules that point Retrofit to MockWebServer or bind fake repositories.
+  modules that point Retrofit to MockWebServer and the database to in-memory Room.
+  Never bind fake repositories: fakes are only for unit tests (rule 10).
 - **Time:** inject a `Clock` and use a fake with a fixed `Instant`. Never assert against
   `Instant.now()` or `System.currentTimeMillis()`.
 - **Backend content in assertions:** the expected value always comes from the fixture
@@ -134,10 +140,10 @@ See [references/unit-and-viewmodel-tests.md](references/unit-and-viewmodel-tests
 | **Mock** (MockK) | The interaction is the behavior: a call must happen exactly once or never. | `coVerify(exactly = 0) { repository.addToCart(any(), any()) }` |
 | **Controllable fake** | The test must observe intermediate states (loading) and decide when the response arrives. | A fake whose requests complete a `CompletableDeferred` when the test says so. |
 
-- Keep fakes in `src/test/.../core/fakes/` (or the test source set that uses them).
+- **Fakes, stubs and mocks are only for unit tests.** Keep them in `src/test/.../core/fakes/`.
 - Do not mock types you own just to return data: a fake is shorter and reusable.
 - Do not mock data classes, DTOs or the class under test.
-- Integration tests do not use mocks; if you need one, it is a unit test.
+- Integration and flow tests use neither mocks nor fakes; if you need one, it is a unit test.
 
 ## Coroutines and Flows
 
@@ -169,7 +175,7 @@ fun `given products when initialized then emits success state`() =
   `testInstrumentationRunner`.
 - Test classes use `@HiltAndroidTest`, `HiltAndroidRule` and `hilt.inject()` in `@Before`.
 - Replace production modules with `@TestInstallIn(components = [...], replaces = [...])`:
-  network → MockWebServer, database → in-memory Room, repositories → fakes.
+  network → MockWebServer, database → in-memory Room. Repositories stay real.
 - **Rule order matters:** `MockWebServerRule` (`order = 0`) starts the server and publishes
   its URL before `HiltAndroidRule` (`order = 1`) builds the graph; `MainDispatcherRule`
   goes last. With `createAndroidComposeRule<MainActivity>()`, Hilt must be ready before
@@ -229,7 +235,7 @@ fun string(@StringRes id: Int, vararg formatArgs: Any): String =
 The reference project does not cover these yet; the following are recommended patterns.
 
 - Test navigation through the real activity (`createAndroidComposeRule<MainActivity>()`)
-  with Hilt fakes: tap the action, assert the destination is displayed and the previous
+  with the real data layer and MockWebServer: tap the action, assert the destination is displayed and the previous
   one is gone, then `Espresso.pressBackUnconditionally()` and assert where back goes.
 - Deep links: unit-test the parser (pure function); test the back stack it builds with an
   instrumented test that launches the activity with the intent.
@@ -266,6 +272,7 @@ Before considering a test done:
 - [ ] Expected values come from the fixture or from string resources, not copied literals.
 - [ ] Test data is built with builders, mothers or sample states.
 - [ ] Fakes are preferred; mocks only verify meaningful interactions.
+- [ ] Fakes and mocks appear only in unit tests; integration and flow tests use real implementations.
 - [ ] Coroutines use `MainDispatcherRule` + `runTest(scheduler)`; Flows use Turbine; no sleeps.
 - [ ] Compose tests target `XxxContent` and find nodes by semantics, resources or test tags.
 - [ ] Assertions are not duplicated from another layer.

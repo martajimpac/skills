@@ -33,6 +33,7 @@ Apply these on every platform:
 7. **Use the simplest appropriate test**: unit before integration before UI; fake before mock.
 8. **No unnecessary abstractions or dependencies**: add a builder, fake or library only when several tests need it.
 9. **Never test an API endpoint**: the endpoint declaration (path, method, base URL), the HTTP client and the serialization library have no logic of yours. Test the code that uses the response instead: the mapper and the repository's error handling with a fake API.
+10. **Fakes only in unit tests**: integration and flow tests use the real implementations of the app's classes and replace only what is outside the app (local server, in-memory database, fixed clock). If a test needs a fake of an app class, it is a unit test.
 
 ## Pre-flight: check the Brain for relevant patterns
 
@@ -119,10 +120,10 @@ Don't run `init` autonomously.
    | State or event exposed to the UI | Unit test of the ViewModel with fakes |
    | Parsing a response into domain models | Unit test of the mapper (inline JSON or saved fixtures) |
    | Repository error handling over a remote API | Unit test of the repository with a fake API |
-   | Persistence, cache, offline-first | Integration test (in-memory database, fake or local server) |
+   | Persistence, cache, offline-first | Integration test (in-memory database, local server; no fakes) |
    | API endpoint itself (path, method, HTTP client) | **Do not test** — no logic of yours |
    | What a screen shows for a state, what a tap does | UI test of the stateless screen content |
-   | Navigation, back stack, recreation, deep links | UI flow test with the real activity and fake data |
+   | Navigation, back stack, recreation, deep links | UI flow test with the real activity and a local server (no fakes) |
 
    Cover each behavior once, in its layer. A UI test checks that a value is shown, not how it was calculated.
 
@@ -232,7 +233,7 @@ fun `given expired promotion when invoke then discount is zero`() = runTest { ..
 fun givenLoadingState_whenRendered_thenShowsProgress() { ... }
 ```
 
-- **Test doubles**: in-memory fakes of repository interfaces by default; stubs for single edge cases; mocks only when the interaction is the behavior.
+- **Test doubles** (unit tests only): in-memory fakes of repository interfaces by default; stubs for single edge cases; mocks only when the interaction is the behavior.
 - **Coroutines**: `MainDispatcherRule` + `runTest(mainDispatcherRule.scheduler)`; never `Thread.sleep`.
 - **UI**: test the stateless `XxxContent`; read texts from string resources and values from fixtures; use test tags only for nodes without unique semantics.
 

@@ -114,13 +114,13 @@ object TestDataModule {
         .inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), AppDatabase::class.java)
         .build()
 
-    // Bind the real repository implementations, or fakes when the test is about the UI.
+    // Bind the real repository implementations. Never fakes: they are only for unit tests.
 }
 ```
 
-When a test only needs to control what a repository returns (UI and flow tests),
-replace the data module with one that binds a **fake** repository instead of starting
-MockWebServer.
+Integration and flow tests never bind fake repositories or other fakes of app classes:
+fakes are only for unit tests. To control what the app receives, set the MockWebServer
+dispatcher or enqueue responses.
 
 ### Routing dispatcher and JSON assets
 
@@ -261,7 +261,8 @@ test: success, then failure, then assert on the cache.
 
 ## ViewModel integration tests
 
-Real ViewModel, use cases, repositories, Room and DataStore; only the server is fake.
+Real ViewModel, use cases, repositories, Room and DataStore; only the server is replaced
+(MockWebServer).
 
 ```kotlin
 @HiltAndroidTest
@@ -309,7 +310,8 @@ actions); leave detailed calculation cases to the use case unit tests.
 1. Every instrumented test starts from a clean state (`clearAllTables()`, cleared
    DataStore, fresh server dispatcher).
 2. `MockWebServerRule` before `HiltAndroidRule` before `MainDispatcherRule`.
-3. No mocks in integration tests.
+3. No mocks or fakes in integration tests: only the server, the database and time are
+   replaced.
 4. Real payloads come from versioned JSON assets or resources, never from the live API.
 5. Never test an API endpoint; the server only feeds data to the logic under test.
 6. Wait for the state you need with a predicate, and fail on unexpected error states.

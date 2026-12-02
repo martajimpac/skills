@@ -179,26 +179,30 @@ composeRule.waitUntil(timeoutMillis = 3_000) { removedId != null }
 
 ## Navigation and lifecycle
 
-Use the real activity, navigation and ViewModels, with Hilt replacing only the data
-source. These are flow tests: they may chain several interactions to verify a journey.
+Use the real activity, navigation, ViewModels and data layer. Hilt only points Retrofit
+to MockWebServer (fakes are only for unit tests). These are flow tests: they may chain
+several interactions to verify a journey.
 
 ```kotlin
 @HiltAndroidTest
 class LoginFlowTest {
-    @get:Rule(order = 0)
+    @get:Rule(order = 0) // Publishes the server URL before Hilt builds Retrofit.
+    val mockWebServer = MockWebServerRule()
+
+    @get:Rule(order = 1)
     val hiltRule = HiltAndroidRule(this)
 
-    @get:Rule(order = 1) // Opens the activity, so Hilt must be ready first.
+    @get:Rule(order = 2) // Opens the activity, so Hilt must be ready first.
     val composeRule = createAndroidComposeRule<MainActivity>()
 
-    @Inject lateinit var repository: FakeConfigRepository
-
     @Before
-    fun setUp() = hiltRule.inject()
+    fun setUp() {
+        mockWebServer.server.dispatcher = ApiDispatcher("login_config.json".asAsset())
+        hiltRule.inject()
+    }
 
     @Test
     fun givenValidForm_whenLoginClicked_thenOpensListAndBackLeavesApp() {
-        repository.respond(Result.success(CONFIG))
         fillInValidForm()
 
         composeRule.onNodeWithText(string(R.string.login_button)).performClick()
@@ -213,13 +217,12 @@ class LoginFlowTest {
 
     @Test
     fun givenTypedEmail_whenRecreated_thenKeepsFormWithoutNewRequest() {
-        repository.respond(Result.success(CONFIG))
         type(string(R.string.email), "user@")
 
         composeRule.activityRule.scenario.recreate()
 
         assertEquals("user@", displayedText(string(R.string.email)))
-        assertEquals(1, repository.requestCount)
+        assertEquals(1, mockWebServer.server.requestCount)
     }
 
     @Test
@@ -233,9 +236,10 @@ class LoginFlowTest {
 }
 ```
 
-- `string(...)` is the resource helper described in SKILL.md. Bind the fake with
-  `@TestInstallIn(replaces = [DataModule::class])` in the
-  `androidTest` source set.
+- `string(...)` is the resource helper described in SKILL.md. `MockWebServerRule`,
+  `ApiDispatcher`, `asAsset()` and the `TestNetworkModule` that points Retrofit to the
+  server are described in [integration-tests.md](integration-tests.md). Never bind a fake
+  repository: fakes are only for unit tests.
 - Deep links: unit-test the parsing; in an instrumented test, launch the activity with
   the deep-link intent (`ActivityScenario.launch<MainActivity>(intent)`) and assert the
   destination and what back does.

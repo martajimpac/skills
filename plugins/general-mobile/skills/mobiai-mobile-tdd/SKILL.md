@@ -130,6 +130,7 @@ Run: `npx jest __tests__/MyViewModel.test.ts`
 - One behavior
 - Clear name (Given / When / Then)
 - Real code (no mocks unless unavoidable): real use cases over in-memory fakes
+- Fakes only in unit tests: integration and flow tests use real implementations and replace only the server, the database or the clock
 - Deterministic: no real network, real time or locale; data from fixtures, fakes or a local server
 - Tests your logic, never an API endpoint (path, method, HTTP client or serializer): test the mapper or repository that uses it
 - The lowest layer where the behavior is observable (unit before integration before UI)
