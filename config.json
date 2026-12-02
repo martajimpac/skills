@@ -16,6 +16,11 @@
                        ],
     "repositoryPath":  "C:/Users/marta/.ias",
     "incomingSkillsPath":  "C:\\Users\\marta\\.ias\\incoming-skills",
+    "modifiedSkills":  [
+                           "android/mobiai-android-testing",
+                           "general-mobile/mobiai-write-tests",
+                           "general-mobile/mobiai-mobile-tdd"
+                       ],
     "ignoredSkills":  [
                           "mobiai-community-android-github-actions",
                           "mobiai-mobile-brainstorming",
