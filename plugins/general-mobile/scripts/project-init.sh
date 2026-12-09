@@ -1,18 +1,19 @@
 #!/usr/bin/env bash
 # Prepara un proyecto mobile con el plugin general-mobile (Claude Code o Cursor).
-# Lo lanza a mano el comando /mobile-init; ya no hay hook ni monitor automático.
+# Lo lanza a mano el comando /sdd_mobile; ya no hay hook ni monitor automático.
 #   1. Copia los agentes SDD del plugin a .claude/agents (Claude Code) o .cursor/agents (Cursor).
-#   2. Inicializa MobiAI Brain (init + scan) y Graph si MobiAI está instalado.
-#   3. Pone las reglas de RULES.md del plugin al principio de AGENTS.md (lo crea si no existe).
+#   2. Copia las skills del plugin a .claude/skills (Claude Code) o .cursor/skills (Cursor).
+#   3. Inicializa MobiAI Brain (init + scan) y Graph si MobiAI está instalado.
+#   4. Pone las reglas de RULES.md del plugin al principio de AGENTS.md (lo crea si no existe).
 #
 # Guarda la versión aplicada en .claude/general-mobile.version (o .cursor/...). Si ya
-# existe, trata la ejecución como actualización: sobrescribe solo los agentes que no se
-# han modificado a mano desde que los copió el plugin (hash guardado en la marca),
+# existe, trata la ejecución como actualización: sobrescribe solo los agentes y las skills
+# que no se han modificado a mano desde que los copió el plugin (hash guardado en la marca),
 # actualiza AGENTS.md y completa MobiAI si falta algo (nunca lo reinicializa).
 #
 # Uso: project-init.sh [claude|cursor] [ruta-del-proyecto]
-# Saltar pasos: SDD_AGENTS_AUTO_COPY=0 (agentes) / MOBIAI_AUTO_INIT=0 (MobiAI) /
-#   AGENTS_MD_AUTO_RULES=0 (AGENTS.md).
+# Saltar pasos: SDD_AGENTS_AUTO_COPY=0 (agentes) / SDD_SKILLS_AUTO_COPY=0 (skills) /
+#   MOBIAI_AUTO_INIT=0 (MobiAI) / AGENTS_MD_AUTO_RULES=0 (AGENTS.md).
 
 client="${1:-claude}"
 plugin_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -58,6 +59,15 @@ if [ -z "$installed_version" ]; then mode="install"; else mode="update"; fi
 
 hash_of() { cksum < "$1" | cut -d' ' -f1-2; }
 recorded_hash() { sed -n "s/^agent $1 //p" "$marker" 2>/dev/null | tr -d "$cr"; }
+# Hash de una carpeta: ruta relativa y cksum de cada archivo, en orden estable.
+dir_hash_of() {
+  ( cd "$1" && find . -type f | LC_ALL=C sort | while IFS= read -r f; do
+      printf '%s %s
+' "$f" "$(cksum < "$f" | cut -d' ' -f1-2)"
+    done ) | cksum | cut -d' ' -f1-2
+}
+recorded_skill_hash() { sed -n "s/^skill $1 //p" "$marker" 2>/dev/null | tr -d "$cr"; }
+same_dir() { diff -rq "$1" "$2" >/dev/null 2>&1; }
 
 done_items=()
 new_marker=("version=$plugin_version")
@@ -90,7 +100,35 @@ if [ "${SDD_AGENTS_AUTO_COPY:-1}" != "0" ] && [ -d "$plugin_root/agents" ]; then
     done_items+=("agentes con cambios propios, no sobrescritos: ${kept[*]}")
 fi
 
-# 2. MobiAI Brain y Graph (solo los pasos que falten; nunca se reinicializa).
+# 2. Skills del plugin
+if [ "${SDD_SKILLS_AUTO_COPY:-1}" != "0" ] && [ -d "$plugin_root/skills" ]; then
+  skills_dir="$client_dir/skills"
+  copied=(); updated=(); kept=()
+  for src in "$plugin_root"/skills/*/; do
+    src="${src%/}"
+    [ -f "$src/SKILL.md" ] || continue
+    name="$(basename "$src")"
+    dest="$skills_dir/$name"
+    if [ ! -e "$dest" ]; then
+      mkdir -p "$skills_dir" && cp -R "$src" "$dest" && copied+=("$name")
+    elif same_dir "$src" "$dest"; then
+      :  # ya está al día
+    elif [ "$mode" = "update" ] && [ "$(recorded_skill_hash "$name")" = "$(dir_hash_of "$dest")" ]; then
+      # Sin cambios manuales desde que la copió el plugin: se actualiza.
+      rm -rf "$dest" && cp -R "$src" "$dest" && updated+=("$name")
+    else
+      kept+=("$name")
+    fi
+    # Igual que con los agentes: solo se registran las skills idénticas a las del plugin.
+    [ -d "$dest" ] && same_dir "$src" "$dest" && new_marker+=("skill $name $(dir_hash_of "$dest")")
+  done
+  [ ${#copied[@]} -gt 0 ] && done_items+=("skills copiadas a $skills_dir: ${copied[*]}")
+  [ ${#updated[@]} -gt 0 ] && done_items+=("skills actualizadas en $skills_dir: ${updated[*]}")
+  [ ${#kept[@]} -gt 0 ] && \
+    done_items+=("skills con cambios propios o que ya existían, no sobrescritas: ${kept[*]}")
+fi
+
+# 3. MobiAI Brain y Graph (solo los pasos que falten; nunca se reinicializa).
 # Si mobiai no está en el PATH del hook, se busca en su ruta de instalación.
 mobiai_bin="$(command -v mobiai 2>/dev/null)"
 if [ -z "$mobiai_bin" ]; then
@@ -113,7 +151,7 @@ elif [ "${MOBIAI_AUTO_INIT:-1}" != "0" ]; then
   say "general-mobile: no se encontró el CLI mobiai; MobiAI Brain y Graph no se han inicializado."
 fi
 
-# 3. AGENTS.md con las reglas de RULES.md
+# 4. AGENTS.md con las reglas de RULES.md
 # Las reglas van al principio de AGENTS.md, entre marcadores: si AGENTS.md no
 # existe se crea; si existe, el bloque se coloca (o se mueve) arriba del todo y
 # se actualiza con el contenido actual de RULES.md, conservando el resto.

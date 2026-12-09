@@ -1356,7 +1356,257 @@ function Invoke-Update {
     Say "Finalizado. No se han instalado plugins en Claude Code ni Cursor." "Green"
 }
 
+# ---------------------------------------------------------------------------
+# ias plugins: elegir qué plugins de IA-SKILLS están instalados en Claude Code.
+# general-mobile es obligatorio y no se puede desmarcar.
+# ---------------------------------------------------------------------------
+$IASMarketplaceName = 'ia-skills'
+$IASMarketplaceRepo = 'martajimpac/skills'
+$IASRequiredPlugins = @('general-mobile')
+$IASPluginGroups = @(
+    [PSCustomObject]@{ Key = 'A'; Label = 'Android';       Plugins = @('general-mobile', 'android') }
+    [PSCustomObject]@{ Key = 'V'; Label = 'Android vídeo'; Plugins = @('general-mobile', 'android', 'android-video') }
+    [PSCustomObject]@{ Key = 'K'; Label = 'KMP';           Plugins = @('general-mobile', 'android', 'kmp', 'ios') }
+    [PSCustomObject]@{ Key = 'I'; Label = 'iOS';           Plugins = @('general-mobile', 'ios') }
+    [PSCustomObject]@{ Key = 'F'; Label = 'Flutter';       Plugins = @('general-mobile', 'flutter') }
+    [PSCustomObject]@{ Key = 'R'; Label = 'React Native';  Plugins = @('general-mobile') }
+)
+
+function Get-ClaudeCliPath {
+    $cmd = Get-Command claude -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (-not $cmd) { Fail "No se encontró el CLI 'claude' en el PATH. Instala Claude Code o abre una terminal donde 'claude' funcione." }
+    return $cmd.Source
+}
+
+function Invoke-ClaudeCli([string]$Claude, [string]$WorkDir, [string[]]$Arguments, [switch]$Capture) {
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    Push-Location -LiteralPath $WorkDir
+    try {
+        if ($Capture) {
+            $output = & $Claude @Arguments 2>$null
+            return [PSCustomObject]@{ ExitCode = $LASTEXITCODE; Output = (@($output) -join "`n") }
+        }
+        & $Claude @Arguments
+        return [PSCustomObject]@{ ExitCode = $LASTEXITCODE; Output = '' }
+    } finally {
+        Pop-Location
+        $ErrorActionPreference = $previous
+    }
+}
+
+function ConvertFrom-ClaudeJsonList([string]$Text) {
+    if ([string]::IsNullOrWhiteSpace($Text)) { return @() }
+    try { $parsed = $Text | ConvertFrom-Json } catch { return @() }
+    return @($parsed | ForEach-Object { $_ })
+}
+
+function Get-NormalizedPath([string]$Path) {
+    if ([string]::IsNullOrWhiteSpace($Path)) { return '' }
+    try { return [IO.Path]::GetFullPath($Path).TrimEnd('\', '/').ToLowerInvariant() } catch { return $Path.ToLowerInvariant() }
+}
+
+function Get-IASCatalogPlugins([string]$CatalogPath) {
+    if (-not $CatalogPath -or -not (Test-Path -LiteralPath $CatalogPath -PathType Leaf)) { return @() }
+    try { $catalog = Get-Content -LiteralPath $CatalogPath -Encoding UTF8 -Raw | ConvertFrom-Json } catch { return @() }
+    $items = @()
+    foreach ($p in @($catalog.plugins)) {
+        $name = [string]$p.name
+        if (-not $name) { continue }
+        $description = Get-IASPluginDescription $name
+        if (-not $description) { $description = [string]$p.description }
+        $items += [PSCustomObject]@{ Name = $name; Description = $description }
+    }
+    # Los obligatorios primero; el resto en el orden del catálogo.
+    $required = @($items | Where-Object { $IASRequiredPlugins -contains $_.Name })
+    $others = @($items | Where-Object { $IASRequiredPlugins -notcontains $_.Name })
+    return @($required + $others)
+}
+
+function Get-InstalledIASPlugins([string]$Claude, [string]$Scope, [string]$ProjectPath) {
+    $result = Invoke-ClaudeCli -Claude $Claude -WorkDir $ProjectPath -Arguments @('plugin', 'list', '--json') -Capture
+    $installed = @{}
+    $project = Get-NormalizedPath $ProjectPath
+    foreach ($item in (ConvertFrom-ClaudeJsonList $result.Output)) {
+        $id = [string]$item.id
+        if ($id -notlike "*@$IASMarketplaceName") { continue }
+        if ([string]$item.scope -ne $Scope) { continue }
+        if ($Scope -ne 'user' -and (Get-NormalizedPath ([string]$item.projectPath)) -ne $project) { continue }
+        $installed[$id.Substring(0, $id.Length - $IASMarketplaceName.Length - 1)] = $true
+    }
+    return $installed
+}
+
+function Show-IASPluginSelector([object[]]$Plugins, [hashtable]$Selected, [hashtable]$Installed, [string]$Header) {
+    $groupsLine = ($IASPluginGroups | ForEach-Object { "[$($_.Key)] $($_.Label)" }) -join '  '
+    $applyGroup = {
+        param($group)
+        $Selected.Clear()
+        foreach ($name in $group.Plugins) { $Selected[$name] = $true }
+    }
+    foreach ($name in $IASRequiredPlugins) { $Selected[$name] = $true }
+
+    $interactive = $true
+    try { if ([Console]::IsInputRedirected) { $interactive = $false } } catch { $interactive = $false }
+
+    if (-not $interactive) {
+        # Modo sin teclado (entrada redirigida): lista numerada y una sola respuesta.
+        Write-Host $Header
+        for ($i = 0; $i -lt $Plugins.Count; $i++) {
+            $p = $Plugins[$i]
+            $mark = if ($Selected[$p.Name]) { 'x' } else { ' ' }
+            $extra = if ($IASRequiredPlugins -contains $p.Name) { ' (obligatorio)' } elseif ($Installed[$p.Name]) { ' (instalado)' } else { '' }
+            Write-Host ("  {0,2}. [{1}] {2}{3}" -f ($i + 1), $mark, $p.Name, $extra)
+        }
+        Write-Host "Grupos: $groupsLine"
+        $answer = Read-Host "Números de los plugins que quieres (ej. 2,5), una letra de grupo o Enter para dejarlo como está"
+        if ([string]::IsNullOrWhiteSpace($answer)) { return $Selected }
+        $group = $IASPluginGroups | Where-Object { $_.Key -ieq $answer.Trim() } | Select-Object -First 1
+        if ($group) { & $applyGroup $group; return $Selected }
+        $Selected.Clear()
+        foreach ($name in $IASRequiredPlugins) { $Selected[$name] = $true }
+        foreach ($token in ($answer -split '[,\s;]+' | Where-Object { $_ })) {
+            $n = 0
+            if ([int]::TryParse($token, [ref]$n) -and $n -ge 1 -and $n -le $Plugins.Count) { $Selected[$Plugins[$n - 1].Name] = $true }
+            else { Say "Opción no válida ignorada: $token" "Yellow" }
+        }
+        return $Selected
+    }
+
+    $index = 0
+    $message = ''
+    while ($true) {
+        Clear-Host
+        Write-Host $Header -ForegroundColor Cyan
+        Write-Host ''
+        for ($i = 0; $i -lt $Plugins.Count; $i++) {
+            $p = $Plugins[$i]
+            $required = $IASRequiredPlugins -contains $p.Name
+            $cursor = if ($i -eq $index) { '>' } else { ' ' }
+            $mark = if ($Selected[$p.Name]) { 'x' } else { ' ' }
+            $extra = if ($required) { ' (obligatorio)' } elseif ($Installed[$p.Name]) { ' (instalado)' } else { '' }
+            $color = if ($i -eq $index) { 'Yellow' } elseif ($required) { 'DarkGray' } else { 'White' }
+            Write-Host ("{0} [{1}] {2,-18}{3}" -f $cursor, $mark, $p.Name, $extra) -ForegroundColor $color
+            if ($i -eq $index -and $p.Description) { Write-Host ("        {0}" -f $p.Description) -ForegroundColor DarkGray }
+        }
+        Write-Host ''
+        Write-Host "Grupos (sustituyen la selección): $groupsLine" -ForegroundColor Cyan
+        Write-Host "Flechas arriba/abajo: moverse   Espacio: marcar/desmarcar   Enter: aplicar   Esc: cancelar" -ForegroundColor Gray
+        if ($message) { Write-Host $message -ForegroundColor Yellow; $message = '' }
+
+        $key = [Console]::ReadKey($true)
+        switch ($key.Key) {
+            'UpArrow'   { $index = ($index - 1 + $Plugins.Count) % $Plugins.Count; continue }
+            'DownArrow' { $index = ($index + 1) % $Plugins.Count; continue }
+            'Spacebar'  {
+                $name = $Plugins[$index].Name
+                if ($IASRequiredPlugins -contains $name) { $message = "$name es obligatorio y no se puede desmarcar." }
+                elseif ($Selected[$name]) { $Selected.Remove($name) }
+                else { $Selected[$name] = $true }
+                continue
+            }
+            'Enter'  { return $Selected }
+            'Escape' { return $null }
+            default {
+                $ch = ([string]$key.KeyChar).ToUpperInvariant()
+                $group = $IASPluginGroups | Where-Object { $_.Key -eq $ch } | Select-Object -First 1
+                if ($group) { & $applyGroup $group; $message = "Grupo aplicado: $($group.Label)" }
+            }
+        }
+    }
+}
+
+function Invoke-PluginSelection([string[]]$Arguments) {
+    $scope = 'project'
+    $projectPath = (Get-Location).Path
+    $dryRun = $false
+    $assumeYes = $false
+    for ($i = 0; $i -lt $Arguments.Count; $i++) {
+        $arg = [string]$Arguments[$i]
+        switch -Regex ($arg) {
+            '^(-s|--scope)$' { $i++; $scope = [string]$Arguments[$i]; continue }
+            '^--dry-run$'    { $dryRun = $true; continue }
+            '^(-y|--yes)$'   { $assumeYes = $true; continue }
+            '^-'             { Fail "Opción desconocida: $arg. Usa: ias help" }
+            default          { $projectPath = $arg }
+        }
+    }
+    if (@('project', 'user', 'local') -notcontains $scope) { Fail "Ámbito no válido: '$scope'. Usa project, user o local." }
+    if (-not (Test-Path -LiteralPath $projectPath -PathType Container)) { Fail "No existe la carpeta del proyecto: $projectPath" }
+    $projectPath = (Resolve-Path -LiteralPath $projectPath).Path
+
+    $claude = Get-ClaudeCliPath
+
+    # Marketplace: añadirlo si falta y actualizar el catálogo para ver los plugins publicados.
+    $markets = ConvertFrom-ClaudeJsonList (Invoke-ClaudeCli -Claude $claude -WorkDir $projectPath -Arguments @('plugin', 'marketplace', 'list', '--json') -Capture).Output
+    $market = $markets | Where-Object { $_.name -eq $IASMarketplaceName } | Select-Object -First 1
+    if (-not $market) {
+        if ($dryRun) { Say "WHATIF: claude plugin marketplace add $IASMarketplaceRepo" "Yellow" }
+        else {
+            Say "Añadiendo el marketplace $IASMarketplaceName ($IASMarketplaceRepo)..."
+            $r = Invoke-ClaudeCli -Claude $claude -WorkDir $projectPath -Arguments @('plugin', 'marketplace', 'add', $IASMarketplaceRepo)
+            if ($r.ExitCode -ne 0) { Fail "No se pudo añadir el marketplace $IASMarketplaceRepo." }
+            $markets = ConvertFrom-ClaudeJsonList (Invoke-ClaudeCli -Claude $claude -WorkDir $projectPath -Arguments @('plugin', 'marketplace', 'list', '--json') -Capture).Output
+            $market = $markets | Where-Object { $_.name -eq $IASMarketplaceName } | Select-Object -First 1
+        }
+    } elseif (-not $dryRun) {
+        Say "Actualizando el catálogo $IASMarketplaceName..."
+        $null = Invoke-ClaudeCli -Claude $claude -WorkDir $projectPath -Arguments @('plugin', 'marketplace', 'update', $IASMarketplaceName) -Capture
+    }
+
+    # Catálogo publicado (el que instala Claude Code); si no está, el del repositorio local.
+    $catalogPath = $null
+    if ($market -and $market.installLocation) { $catalogPath = Join-Path ([string]$market.installLocation) '.claude-plugin\marketplace.json' }
+    if (-not $catalogPath -or -not (Test-Path -LiteralPath $catalogPath -PathType Leaf)) { $catalogPath = Join-Path $Root '.claude-plugin\marketplace.json' }
+    $plugins = @(Get-IASCatalogPlugins $catalogPath)
+    if ($plugins.Count -eq 0) { Fail "No se pudo leer la lista de plugins de $catalogPath" }
+
+    $installed = Get-InstalledIASPlugins -Claude $claude -Scope $scope -ProjectPath $projectPath
+    $selected = @{}
+    foreach ($name in $installed.Keys) { $selected[$name] = $true }
+
+    $where = if ($scope -eq 'user') { 'para tu usuario (todos los proyectos)' } else { "en el proyecto $projectPath (ámbito $scope)" }
+    $header = "IAS - Plugins de $IASMarketplaceName $where"
+    $selected = Show-IASPluginSelector -Plugins $plugins -Selected $selected -Installed $installed -Header $header
+    if ($null -eq $selected) { Say "Cancelado. No se ha cambiado nada." "Yellow"; return }
+
+    $toInstall = @($plugins | Where-Object { $selected[$_.Name] -and -not $installed[$_.Name] } | ForEach-Object { $_.Name })
+    $toRemove = @($plugins | Where-Object { $installed[$_.Name] -and -not $selected[$_.Name] } | ForEach-Object { $_.Name })
+    if ($toInstall.Count -eq 0 -and $toRemove.Count -eq 0) { Say "No hay cambios: los plugins marcados ya están instalados." "Green"; return }
+
+    Write-Host ''
+    Say "Cambios $where`:"
+    foreach ($name in $toInstall) { Write-Host "  + instalar    $name" -ForegroundColor Green }
+    foreach ($name in $toRemove) { Write-Host "  - desinstalar $name" -ForegroundColor Red }
+    if ($dryRun) { Say "WHATIF: no se ha aplicado ningún cambio (--dry-run)." "Yellow"; return }
+    if (-not $assumeYes) {
+        $answer = Read-Host "¿Aplicar estos cambios? [s/N]"
+        if ($answer -notmatch '^(s|si|sí|y|yes)$') { Say "Cancelado. No se ha cambiado nada." "Yellow"; return }
+    }
+
+    $failed = @()
+    foreach ($name in $toInstall) {
+        Say "Instalando $name..."
+        $r = Invoke-ClaudeCli -Claude $claude -WorkDir $projectPath -Arguments @('plugin', 'install', "$name@$IASMarketplaceName", '--scope', $scope)
+        if ($r.ExitCode -ne 0) { $failed += "instalar $name" }
+    }
+    foreach ($name in $toRemove) {
+        Say "Desinstalando $name..."
+        $r = Invoke-ClaudeCli -Claude $claude -WorkDir $projectPath -Arguments @('plugin', 'uninstall', "$name@$IASMarketplaceName", '--scope', $scope)
+        if ($r.ExitCode -ne 0) { $failed += "desinstalar $name" }
+    }
+
+    if ($failed.Count -gt 0) { Say "No se pudo: $($failed -join ', ')" "Red" }
+    else { Say "Plugins actualizados." "Green" }
+    Say "Reinicia Claude Code para cargar los cambios y ejecuta /sdd_mobile en el proyecto." "Cyan"
+    Say "En Cursor, marca los mismos plugins en Customize -> Marketplace." "Gray"
+    if ($failed.Count -gt 0) { exit 1 }
+}
+
 switch ($Command.ToLowerInvariant()) {
+    "plugins" {
+        try { Invoke-PluginSelection -Arguments @($RemainingArgs | Where-Object { $_ }) } catch { Fail $_.Exception.Message }
+    }
     "update" {
         try { Invoke-Update } catch { Fail $_.Exception.Message }
     }
@@ -1374,6 +1624,9 @@ switch ($Command.ToLowerInvariant()) {
         Write-Host "IAS - Skills updater"
         Write-Host "  ias update  Actualiza fuentes, sincroniza Skills y consulta cambios en modifiedSkills"
         Write-Host "  modifiedSkills en config.json protege Skills personalizadas y pregunta antes de aplicar cambios de su fuente."
+        Write-Host "  ias plugins [ruta] [--scope project|user|local] [--dry-run] [-y]"
+        Write-Host "              Elige qué plugins de ia-skills instalar en Claude Code (general-mobile es obligatorio)."
+        Write-Host "              Por defecto: proyecto de la carpeta actual, ámbito project."
         Write-Host "  ias status  Comprueba rutas configuradas"
         Write-Host "  ias help    Muestra esta ayuda"
     }

@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "feature": "<feature-name>",
+  "request": "<one-line summary of what the user asked for>",
+  "useSdd": true,
+  "useSddReason": "<why this task does or does not need the full SDD workflow>",
+  "stage": "spec",
+  "approvals": {
+    "spec": false,
+    "plan": false,
+    "implementation": false
+  },
+  "tasks": [
+    {
+      "id": "T-01",
+      "title": "<concise, verifiable objective>",
+      "status": "pending",
+      "dependsOn": [],
+      "covers": ["RF-01", "CA-01"],
+      "validation": "<how this task is verified>",
+      "result": ""
+    }
+  ],
+  "updatedAt": "<ISO-8601 date-time>"
+}

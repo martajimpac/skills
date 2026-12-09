@@ -11,15 +11,15 @@
     {
       "name": "general-mobile",
       "source": "./plugins/general-mobile",
-      "description": "Flujo de trabajo mobile multiplataforma: SDD con sus agentes, skills MobiAI y React Native. Con el comando /mobile-init copia los agentes SDD a .cursor/agents, pone las reglas de RULES.md al principio de AGENTS.md e inicializa MobiAI Brain y Graph.",
-      "version": "1.5.10",
+      "description": "Flujo de trabajo mobile multiplataforma: SDD con sus agentes, skills MobiAI y React Native. Con el comando /sdd_mobile copia los agentes SDD a .cursor/agents y las skills a .cursor/skills, pone las reglas de RULES.md al principio de AGENTS.md e inicializa MobiAI Brain y Graph.",
+      "version": "1.5.11",
       "category": "development"
     },
     {
       "name": "android",
       "source": "./plugins/android",
       "description": "Skills y agentes para Android: Compose, coroutines, navegación, rendimiento, seguridad, Play, Wear OS, XR, IA on-device, build, tests y dispositivo.",
-      "version": "2.0.5",
+      "version": "2.0.6",
       "category": "development"
     },
     {
