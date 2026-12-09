@@ -241,7 +241,9 @@ function Get-DirectoryFingerprint([string]$Path) {
     $files = @(Get-ChildItem -LiteralPath $root -File -Recurse -Force -ErrorAction SilentlyContinue |
         Where-Object {
             $relative = $_.FullName.Substring($root.Length).TrimStart([char[]]@([char]92, [char]47)).Replace('\', '/')
-            $relative -notmatch '(^|/)\.claude-plugin/plugin\.json$'
+            # Los manifiestos solo cambian por el propio versionado de IAS (Claude y
+            # Cursor): incluirlos haría que cada bump provocara otro en la siguiente ejecución.
+            $relative -notmatch '(^|/)\.(claude|cursor)-plugin/plugin\.json$'
         } | Sort-Object FullName)
     foreach ($file in $files) {
         $relative = $file.FullName.Substring($root.Length).TrimStart([char[]]@([char]92, [char]47)).Replace('\', '/')
