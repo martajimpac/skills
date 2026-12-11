@@ -24,4 +24,4 @@ No modifiques nada. Muestra al usuario el resultado tal como lo imprime el scrip
 - El estado de cada funcionalidad.
 - La línea `Resultado`.
 
-Si el resultado es `BLOQUEADO`, explica cómo corregir cada error. Normalmente se arregla ejecutando `/sdd_mobile`.
+Si el resultado es `BLOQUEADO`, explica cómo corregir cada error. Normalmente se arregla ejecutando `ias sdd` en una terminal, desde la carpeta del proyecto.

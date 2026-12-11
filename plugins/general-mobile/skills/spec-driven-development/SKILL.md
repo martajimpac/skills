@@ -29,7 +29,7 @@ bash "<skill-dir>/scripts/sdd-check.sh" "<project-root>" "<feature-name>"
 
 The user can run the same check with the `/sdd_init` command.
 
-- **`Resultado: BLOQUEADO`** (exit code 1): stop. Show the `[ERROR]` lines and how to fix them (usually `/sdd_mobile`). Do not continue until the user fixes them or explicitly tells you to continue without them.
+- **`Resultado: BLOQUEADO`** (exit code 1): stop. Show the `[ERROR]` lines and how to fix them (usually running `ias sdd` in a terminal from the project folder). Do not continue until the user fixes them or explicitly tells you to continue without them.
 - **`[AVISO]` lines**: tell the user and continue.
 - **Feature list**: use it to resume. If the feature already has a `TASKS.json`, continue from its `stage`, `approvals` and pending tasks instead of starting again.
 

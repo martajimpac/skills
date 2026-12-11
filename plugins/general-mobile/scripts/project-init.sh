@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Prepara un proyecto mobile con el plugin general-mobile (Claude Code o Cursor).
-# Lo lanza a mano el comando /sdd_mobile; ya no hay hook ni monitor automático.
+# Lo lanza `ias sdd` desde la terminal (o el comando /sdd_mobile); no hay hook ni monitor automático.
 #   1. Copia los agentes SDD del plugin a .claude/agents (Claude Code) o .cursor/agents (Cursor).
 #   2. Copia las skills del plugin a .claude/skills (Claude Code) o .cursor/skills (Cursor).
 #   3. Inicializa MobiAI Brain (init + scan) y Graph si MobiAI está instalado.

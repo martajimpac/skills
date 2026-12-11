@@ -1600,12 +1600,94 @@ function Invoke-PluginSelection([string[]]$Arguments) {
 
     if ($failed.Count -gt 0) { Say "No se pudo: $($failed -join ', ')" "Red" }
     else { Say "Plugins actualizados." "Green" }
-    Say "Reinicia Claude Code para cargar los cambios y ejecuta /sdd_mobile en el proyecto." "Cyan"
+    Say "Reinicia Claude Code para cargar los cambios. Si aún no lo has hecho, prepara el proyecto con: ias sdd" "Cyan"
     Say "En Cursor, marca los mismos plugins en Customize -> Marketplace." "Gray"
     if ($failed.Count -gt 0) { exit 1 }
 }
 
+function Get-GitBashPath {
+    # Bash de Git for Windows. No se usa C:\Windows\System32\bash.exe (WSL): no ve las rutas de Windows igual.
+    $candidates = @()
+    $git = Get-Command git -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($git) {
+        $gitRoot = Split-Path -Parent (Split-Path -Parent $git.Source)
+        $candidates += (Join-Path $gitRoot 'bin\bash.exe')
+        $candidates += (Join-Path $gitRoot 'usr\bin\bash.exe')
+    }
+    if ($env:ProgramFiles) { $candidates += (Join-Path $env:ProgramFiles 'Git\bin\bash.exe') }
+    if ($env:LOCALAPPDATA) { $candidates += (Join-Path $env:LOCALAPPDATA 'Programs\Git\bin\bash.exe') }
+    foreach ($c in $candidates) { if (Test-Path -LiteralPath $c -PathType Leaf) { return $c } }
+    $bash = Get-Command bash -CommandType Application -ErrorAction SilentlyContinue |
+        Where-Object { $_.Source -notmatch '\\Windows\\System32\\' } | Select-Object -First 1
+    if ($bash) { return $bash.Source }
+    Fail "No se encuentra bash (Git for Windows). Instala Git for Windows: https://git-scm.com/download/win"
+}
+
+function Invoke-SddSetup([string[]]$Arguments) {
+    # Prepara el proyecto para SDD con general-mobile (lo que hacía /sdd_mobile) y lo comprueba (/sdd_init).
+    $client = 'claude'
+    $projectPath = (Get-Location).Path
+    foreach ($arg in $Arguments) {
+        switch -Regex ([string]$arg) {
+            '^--cursor$' { $client = 'cursor'; continue }
+            '^--claude$' { $client = 'claude'; continue }
+            '^-'         { Fail "Opción desconocida: $arg. Usa: ias help" }
+            default      { $projectPath = [string]$arg }
+        }
+    }
+    if (-not (Test-Path -LiteralPath $projectPath -PathType Container)) { Fail "No existe la carpeta del proyecto: $projectPath" }
+    $projectPath = (Resolve-Path -LiteralPath $projectPath).Path
+
+    # general-mobile del repositorio local de IAS (no hace falta tener el plugin instalado).
+    $pluginRoot = $null
+    $candidates = @()
+    if (Test-Path -LiteralPath $ConfigPath -PathType Leaf) {
+        $cfg = Read-Config
+        if ($cfg.pluginsPath) { $candidates += (Join-Path (Resolve-PathValue $cfg.pluginsPath) 'general-mobile') }
+    }
+    $candidates += (Join-Path $Root 'plugins\general-mobile')
+    foreach ($c in $candidates) {
+        if (Test-Path -LiteralPath (Join-Path $c 'scripts\project-init.sh') -PathType Leaf) { $pluginRoot = $c; break }
+    }
+    if (-not $pluginRoot) { Fail "No se encuentra plugins\general-mobile\scripts\project-init.sh en $Root. Ejecuta ias update." }
+
+    $bash = Get-GitBashPath
+    $toBash = { param([string]$p) $p -replace '\\', '/' }
+    $clientDir = if ($client -eq 'cursor') { '.cursor' } else { '.claude' }
+
+    $previousEncoding = [Console]::OutputEncoding
+    try {
+        [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+
+        Say "Preparando $projectPath para SDD (general-mobile, $client)..."
+        & $bash (& $toBash (Join-Path $pluginRoot 'scripts\project-init.sh')) $client (& $toBash $projectPath)
+        if ($LASTEXITCODE -ne 0) { Fail "No se ha podido preparar el proyecto (ver el mensaje anterior)." }
+
+        # Comprobación final: la copia de la skill del proyecto si existe; si no, la del plugin.
+        $check = Join-Path $projectPath "$clientDir\skills\spec-driven-development\scripts\sdd-check.sh"
+        if (-not (Test-Path -LiteralPath $check -PathType Leaf)) {
+            $check = Join-Path $pluginRoot 'skills\spec-driven-development\scripts\sdd-check.sh'
+        }
+        Write-Host ''
+        Say "Comprobando que el proyecto está listo para SDD..."
+        & $bash (& $toBash $check) (& $toBash $projectPath)
+        $checkExit = $LASTEXITCODE
+    } finally {
+        [Console]::OutputEncoding = $previousEncoding
+    }
+
+    Write-Host ''
+    if ($checkExit -ne 0) {
+        Say "El proyecto no está listo para SDD: corrige los [ERROR] de arriba y vuelve a ejecutar ias sdd." "Red"
+        exit 1
+    }
+    Say "Proyecto listo. Siguiente paso: ias plugins (elige los plugins del proyecto) y reinicia Claude Code." "Green"
+}
+
 switch ($Command.ToLowerInvariant()) {
+    "sdd" {
+        try { Invoke-SddSetup -Arguments @($RemainingArgs | Where-Object { $_ }) } catch { Fail $_.Exception.Message }
+    }
     "plugins" {
         try { Invoke-PluginSelection -Arguments @($RemainingArgs | Where-Object { $_ }) } catch { Fail $_.Exception.Message }
     }
@@ -1626,6 +1708,9 @@ switch ($Command.ToLowerInvariant()) {
         Write-Host "IAS - Skills updater"
         Write-Host "  ias update  Actualiza fuentes, sincroniza Skills y consulta cambios en modifiedSkills"
         Write-Host "  modifiedSkills en config.json protege Skills personalizadas y pregunta antes de aplicar cambios de su fuente."
+        Write-Host "  ias sdd [ruta] [--cursor]"
+        Write-Host "              Prepara el proyecto para SDD (agentes, skills de general-mobile, reglas en AGENTS.md, MobiAI)"
+        Write-Host "              y comprueba que está listo. Ejecútalo antes de ias plugins y cada vez que actualices IA-SKILLS."
         Write-Host "  ias plugins [ruta] [--scope project|user|local] [--dry-run] [-y]"
         Write-Host "              Elige qué plugins de ia-skills instalar en Claude Code (general-mobile es obligatorio)."
         Write-Host "              Por defecto: proyecto de la carpeta actual, ámbito project."

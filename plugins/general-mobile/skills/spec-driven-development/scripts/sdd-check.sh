@@ -37,16 +37,16 @@ for f in GENERIC_RULES.md MOBILE_GUIDELINES.md SPEC_TEMPLATE.md PLAN_TEMPLATE.md
   [ -f "$skill_dir/references/$f" ] || missing+=("$f")
 done
 if [ ${#missing[@]} -eq 0 ]; then ok "Referencias de la skill completas ($skill_dir/references)"
-else err "Faltan referencias de la skill: ${missing[*]}. Actualiza general-mobile y ejecuta /sdd_mobile."
+else err "Faltan referencias de la skill: ${missing[*]}. Actualiza general-mobile y ejecuta ias sdd."
 fi
 
-# 3. Preparación con /sdd_mobile
+# 3. Preparación con ias sdd (o /sdd_mobile)
 client_dir=""
 for d in .claude .cursor; do [ -f "$d/general-mobile.version" ] && { client_dir="$d"; break; }; done
 if [ -n "$client_dir" ]; then
-  ok "Proyecto preparado con /sdd_mobile ($(sed -n 's/^version=//p' "$client_dir/general-mobile.version" | tr -d '\r') en $client_dir)"
+  ok "Proyecto preparado con ias sdd ($(sed -n 's/^version=//p' "$client_dir/general-mobile.version" | tr -d '\r') en $client_dir)"
 else
-  warn "El proyecto no se ha preparado con /sdd_mobile. Ejecútalo para copiar agentes, skills y reglas."
+  warn "El proyecto no se ha preparado. Ejecuta ias sdd en una terminal, desde la carpeta del proyecto, para copiar agentes, skills y reglas."
 fi
 
 # 4. Agentes SDD
@@ -59,12 +59,12 @@ for a in requirements-analyst android-architect android-developer code-reviewer;
   [ $found = 1 ] || missing+=("$a")
 done
 if [ ${#missing[@]} -eq 0 ]; then ok "Agentes SDD disponibles"
-else warn "Faltan agentes SDD: ${missing[*]}. Ejecuta /sdd_mobile; sin ellos el agente principal hará su trabajo."
+else warn "Faltan agentes SDD: ${missing[*]}. Ejecuta ias sdd; sin ellos el agente principal hará su trabajo."
 fi
 
 # 5. Reglas en AGENTS.md
 if [ -f AGENTS.md ] && grep -qF "<!-- general-mobile:rules:begin -->" AGENTS.md; then ok "Reglas de general-mobile en AGENTS.md"
-else warn "AGENTS.md no tiene las reglas de general-mobile. Ejecuta /sdd_mobile."
+else warn "AGENTS.md no tiene las reglas de general-mobile. Ejecuta ias sdd."
 fi
 
 # 6. MobiAI Brain (obligatorio para SDD) y Graph
@@ -77,12 +77,12 @@ fi
 if [ -z "$mobiai_bin" ]; then
   err "No se encuentra el CLI mobiai y SDD necesita MobiAI Brain. Instálalo: iwr -useb https://mobiai.dev/install.ps1 | iex"
 elif [ ! -f .mobiai/brain/config.json ]; then
-  err "MobiAI Brain no está inicializado en el proyecto. Ejecuta /sdd_mobile (o mobiai brain init)."
+  err "MobiAI Brain no está inicializado en el proyecto. Ejecuta ias sdd (o mobiai brain init)."
 else
   ok "MobiAI Brain inicializado"
-  [ -f .mobiai/brain/scan.json ] || warn "MobiAI Brain no tiene escaneo. Ejecuta /sdd_mobile (o mobiai brain scan)."
+  [ -f .mobiai/brain/scan.json ] || warn "MobiAI Brain no tiene escaneo. Ejecuta ias sdd (o mobiai brain scan)."
   if [ -f .mobiai/graph/index.json ]; then ok "MobiAI Graph inicializado"
-  else warn "MobiAI Graph no está inicializado. Ejecuta /sdd_mobile (o mobiai graph init)."
+  else warn "MobiAI Graph no está inicializado. Ejecuta ias sdd (o mobiai graph init)."
   fi
 fi
 

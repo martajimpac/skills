@@ -120,9 +120,19 @@ Cómo funciona `modifiedSkills` en cada `ias update`:
 
 ### Resumen: qué hacer en cada proyecto nuevo
 
-Haz estos pasos **una vez en cada proyecto**:
+Haz estos pasos **una vez en cada proyecto**, en una terminal y desde la carpeta del proyecto:
 
-1. **Instala los plugins.** En una terminal, desde la carpeta del proyecto, ejecuta:
+1. **Prepara el proyecto para SDD:**
+
+   ```powershell
+   ias sdd
+   ```
+
+   Copia al proyecto los agentes SDD (`.claude/agents/`) y las skills de `general-mobile` (`.claude/skills/`), añade las reglas a `AGENTS.md` e inicializa MobiAI Brain y Graph. El escaneo puede tardar unos minutos. No hace falta abrir Claude Code ni tener instalado ningún plugin: usa `general-mobile` de tu copia local de IA-SKILLS (`~\.ias\plugins`).
+
+   Al terminar, **comprueba automáticamente que el proyecto está listo para SDD** (lo mismo que `/sdd_init`). Si el resultado es `LISTO` o `LISTO CON AVISOS`, sigue con el paso 2. Si es `BLOQUEADO`, corrige los `[ERROR]` (normalmente, instalar el CLI `mobiai`) y vuelve a ejecutar `ias sdd`.
+
+2. **Instala los plugins:**
 
    ```powershell
    ias plugins
@@ -130,37 +140,28 @@ Haz estos pasos **una vez en cada proyecto**:
 
    Pulsa la letra del tipo de proyecto (`A` Android, `V` Android vídeo, `K` KMP, `I` iOS, `F` Flutter, `R` React Native). Si hace falta, marca o desmarca plugins sueltos con Espacio. Después pulsa Enter y confirma. `general-mobile` siempre va marcado.
 
-2. **Reinicia Claude Code** en el proyecto.
+3. **Reinicia Claude Code** en el proyecto.
 
-3. **Prepara el proyecto.** En Claude Code, ejecuta:
+4. **Sube los cambios a Git**: `.claude/` (agentes, skills y `settings.json`) y `AGENTS.md`. Así, quien clone el proyecto tendrá lo mismo.
 
-   ```text
-   /sdd_mobile
-   ```
+**Cuando se actualice IA-SKILLS** (después de `ias update`, o de `git pull` en `~\.ias` si trabajas en otro equipo), en cada proyecto:
 
-   Copia al proyecto los agentes SDD (`.claude/agents/`) y las skills de `general-mobile` (`.claude/skills/`), añade las reglas a `AGENTS.md` e inicializa MobiAI Brain y Graph. El escaneo puede tardar unos minutos.
+```powershell
+ias sdd
+```
 
-4. **Comprueba que todo está bien** (opcional):
-
-   ```text
-   /sdd_init
-   ```
-
-   Si el resultado es `LISTO` o `LISTO CON AVISOS`, ya puedes trabajar. Si es `BLOQUEADO`, normalmente basta con ejecutar otra vez `/sdd_mobile` o instalar el CLI `mobiai`.
-
-5. **Sube los cambios a Git**: `.claude/` (agentes, skills y `settings.json`) y `AGENTS.md`. Así, quien clone el proyecto tendrá lo mismo.
-
-**Cuando se actualice `general-mobile`**, ejecuta esto en cada proyecto:
+Y en Claude Code, para actualizar los plugins:
 
 ```text
 /plugin marketplace update ia-skills
 /plugin update general-mobile@ia-skills
-/sdd_mobile
 ```
 
 > `ias update` no se ejecuta por proyecto: actualiza las Skills del repositorio de plugins (`~\.ias`), no tu proyecto.
 >
-> `/sdd_mobile` se puede ejecutar todas las veces que quieras: si ya está todo al día, no cambia nada, y no sobrescribe los agentes ni las skills que hayas modificado a mano.
+> `ias sdd` se puede ejecutar todas las veces que quieras: si ya está todo al día, no cambia nada, y no sobrescribe los agentes ni las skills que hayas modificado a mano.
+>
+> Opciones: `ias sdd <ruta>` prepara otro proyecto en lugar de la carpeta actual; `ias sdd --cursor` prepara el proyecto para Cursor (`.cursor/agents`, `.cursor/skills`).
 
 ### Qué plugins instalar
 
@@ -201,7 +202,7 @@ Define **cómo se trabaja**, sea cual sea la plataforma. Instálalo siempre.
 - **Conocimiento del proyecto**: MobiAI Brain guarda y consulta decisiones, workarounds y bugs resueltos del proyecto (`mobiai-brain`). MobiAI Graph responde preguntas de impacto: quién llama a qué y dónde se usa algo (`mobiai-graph`).
 - **React Native** (`mobiai-react-native`): compilar, probar y depurar, además de navegación y gestión de estado.
 - **Utilidades**: cómo usar las skills MobiAI (`using-mobiai`), actualizar el CLI `mobiai` (`mobiai-update`), crear skills nuevas (`mobiai-writing-skills`) y previsualizar artifacts (`artifact-emulator`).
-- **Comando `/sdd_mobile`**: prepara el proyecto copiando en él los agentes SDD y **todas las skills de `general-mobile`** (ver más abajo).
+- **`ias sdd`** (o el comando `/sdd_mobile`): prepara el proyecto copiando en él los agentes SDD y **todas las skills de `general-mobile`** (ver más abajo).
 - **Comando `/sdd_init`**: comprueba que el proyecto está listo para SDD y muestra el estado de cada funcionalidad (ver más abajo).
 
 #### `android` — desarrollo Android moderno
@@ -262,47 +263,47 @@ Lo necesario en cualquier app Android con Kotlin y Jetpack Compose. También inc
 
 - Compilar, probar y depurar proyectos Flutter/Dart, gestión de estado y estructura del proyecto (`mobiai-flutter`).
 
-### Qué hace `general-mobile` y el comando `/sdd_mobile`
+### Qué hace `general-mobile` y el comando `ias sdd`
 
 `general-mobile` contiene:
 
 | Qué | Dónde | Para qué |
 |---|---|---|
-| Skills (SDD, TDD, debugging, crashes, PRs, Brain, Graph, React Native…) | `plugins/general-mobile/skills/` | `/sdd_mobile` **las copia al proyecto**, en `.claude/skills` (o `.cursor/skills`). |
-| Agentes SDD (`requirements-analyst`, `android-architect`, `android-developer`, `code-reviewer`) | `plugins/general-mobile/agents/` | Plantillas que `/sdd_mobile` copia al proyecto. |
-| Reglas del proyecto | `plugins/general-mobile/RULES.md` | Texto que `/sdd_mobile` pone al principio de `AGENTS.md`. |
-| Comando `/sdd_mobile` | `plugins/general-mobile/commands/sdd_mobile.md` | Prepara el proyecto ejecutando el script. |
-| Script de preparación | `plugins/general-mobile/scripts/project-init.sh` | Hace todo el trabajo del comando. |
+| Skills (SDD, TDD, debugging, crashes, PRs, Brain, Graph, React Native…) | `plugins/general-mobile/skills/` | `ias sdd` **las copia al proyecto**, en `.claude/skills` (o `.cursor/skills`). |
+| Agentes SDD (`requirements-analyst`, `android-architect`, `android-developer`, `code-reviewer`) | `plugins/general-mobile/agents/` | Plantillas que `ias sdd` copia al proyecto. |
+| Reglas del proyecto | `plugins/general-mobile/RULES.md` | Texto que `ias sdd` pone al principio de `AGENTS.md`. |
+| Script de preparación | `plugins/general-mobile/scripts/project-init.sh` | Hace el trabajo de `ias sdd` (y de `/sdd_mobile`). |
+| Comando `/sdd_mobile` | `plugins/general-mobile/commands/sdd_mobile.md` | Lo mismo que `ias sdd`, desde el chat de Claude Code o Cursor. Útil si no tienes IAS instalado (por ejemplo, en Cursor o en otro equipo). |
 | Comando `/sdd_init` | `plugins/general-mobile/commands/sdd_init.md` | Comprueba que el proyecto está listo para SDD. |
-| Script de comprobación | `plugins/general-mobile/skills/spec-driven-development/scripts/sdd-check.sh` | Hace la comprobación. Lo ejecutan la skill SDD (siempre, al empezar) y `/sdd_init`. Va dentro de la skill para que se copie al proyecto con ella. |
+| Script de comprobación | `plugins/general-mobile/skills/spec-driven-development/scripts/sdd-check.sh` | Hace la comprobación. Lo ejecutan la skill SDD (siempre, al empezar), `ias sdd` y `/sdd_mobile` (al terminar) y `/sdd_init`. Va dentro de la skill para que se copie al proyecto con ella. |
 
-Instalar el plugin **no modifica el proyecto**: hay que ejecutar `/sdd_mobile` a mano.
+Instalar el plugin **no modifica el proyecto**: hay que ejecutar `ias sdd`.
 
 #### Cómo usarlo
 
-Abre el proyecto mobile (Android/KMP, iOS, Flutter o React Native) y ejecuta:
+En una terminal, desde la carpeta del proyecto mobile (Android/KMP, iOS, Flutter o React Native), ejecuta:
 
-```text
-/sdd_mobile
+```powershell
+ias sdd
 ```
-
-Si el nombre coincide con otro comando, en Claude Code aparece como `/general-mobile:sdd_mobile`.
 
 Ejecútalo:
 
-- **Una vez en cada proyecto nuevo**, después de instalar `general-mobile`.
-- **De nuevo cada vez que actualices `general-mobile`**, para que el proyecto reciba los agentes, las skills y las reglas nuevos.
+- **Una vez en cada proyecto nuevo**, antes de `ias plugins`.
+- **De nuevo cada vez que se actualice IA-SKILLS**, para que el proyecto reciba los agentes, las skills y las reglas nuevos.
 
 Puedes ejecutarlo todas las veces que quieras: si ya está todo al día, no cambia nada.
+
+Si no tienes IAS (por ejemplo, en Cursor o en un equipo sin IAS), instala `general-mobile` y ejecuta `/sdd_mobile` en el chat del proyecto: hace lo mismo. En Claude Code puede aparecer como `/general-mobile:sdd_mobile`.
 
 #### Qué hace, paso a paso
 
 1. **Comprueba que es un proyecto mobile**: busca `settings.gradle(.kts)` (Android/KMP), `*.xcodeproj`, `*.xcworkspace` o `Package.swift` (iOS), `pubspec.yaml` (Flutter) o `react-native` en `package.json` (React Native). Si no encuentra ninguno, avisa y no hace nada.
-2. **Copia los agentes SDD** a `.claude/agents` (o `.cursor/agents` en Cursor):
+2. **Copia los agentes SDD** a `.claude/agents` (o `.cursor/agents` con `--cursor`):
    - Si no existen, los copia.
    - Si existen y no los has tocado desde la última copia, los actualiza.
    - Si los has modificado a mano, **no los sobrescribe** y te lo indica.
-3. **Copia todas las skills de `general-mobile`** (las 19 de la lista de arriba, cada una con su carpeta completa: `SKILL.md`, `references/`, `scripts/`…) a `.claude/skills/<skill>` (o `.cursor/skills/<skill>` en Cursor), con las mismas reglas que los agentes:
+3. **Copia todas las skills de `general-mobile`** (las de la lista de arriba, cada una con su carpeta completa: `SKILL.md`, `references/`, `scripts/`…) a `.claude/skills/<skill>` (o `.cursor/skills/<skill>`), con las mismas reglas que los agentes:
    - Si no existen, las copia.
    - Si existen y no las has tocado desde la última copia, las actualiza.
    - Si las has modificado a mano, o ya había en el proyecto una skill con ese nombre, **no las sobrescribe** y te lo indica.
@@ -310,24 +311,16 @@ Puedes ejecutarlo todas las veces que quieras: si ya está todo al día, no camb
 5. **Pone las reglas de `RULES.md` al principio de `AGENTS.md`**, entre los marcadores `<!-- general-mobile:rules:begin -->` y `<!-- general-mobile:rules:end -->`. Si `AGENTS.md` no existe, lo crea; si existe, actualiza el bloque y conserva el resto del archivo.
 6. **Guarda la versión aplicada** en `.claude/general-mobile.version` (o `.cursor/general-mobile.version`), junto con el hash de cada agente y cada skill copiados. Así, en la siguiente ejecución sabe si es una instalación o una actualización y qué has modificado.
 7. **Muestra un resumen** de lo que ha cambiado (o "todo estaba ya al día").
+8. **Comprueba que el proyecto está listo para SDD**, igual que `/sdd_init` (ver [Comprobación antes de empezar](#1-comprobación-antes-de-empezar-sdd_init)), y muestra el resultado. Si es `BLOQUEADO`, `ias sdd` termina con error.
 
-Para saltar un paso, define la variable de entorno correspondiente a `0` antes de abrir Claude Code o Cursor: `SDD_AGENTS_AUTO_COPY` (agentes), `SDD_SKILLS_AUTO_COPY` (skills), `MOBIAI_AUTO_INIT` (MobiAI) o `AGENTS_MD_AUTO_RULES` (`AGENTS.md`).
+`ias sdd` necesita el `bash` de Git for Windows. Para saltar un paso, define antes la variable de entorno correspondiente a `0`, por ejemplo `$env:MOBIAI_AUTO_INIT = '0'; ias sdd`: `SDD_AGENTS_AUTO_COPY` (agentes), `SDD_SKILLS_AUTO_COPY` (skills), `MOBIAI_AUTO_INIT` (MobiAI) o `AGENTS_MD_AUTO_RULES` (`AGENTS.md`).
 
 #### Ventajas de tener las skills en el proyecto
 
 - **Se pueden subir a Git** junto con `.claude/agents` y `AGENTS.md`. Así, quien clone el proyecto tiene las skills SDD aunque no haya instalado el plugin.
-- **Se pueden adaptar a cada proyecto**: edita la copia de `.claude/skills/<skill>` y `/sdd_mobile` no la sobrescribirá en las siguientes actualizaciones.
+- **Se pueden adaptar a cada proyecto**: edita la copia de `.claude/skills/<skill>` y `ias sdd` no la sobrescribirá en las siguientes actualizaciones.
 
 Ten en cuenta que, si el plugin sigue activo, cada skill está **dos veces**: la del proyecto (`spec-driven-development`) y la del plugin (`general-mobile:spec-driven-development`). Son iguales mientras no modifiques la del proyecto.
-
-#### ¿Sigue haciendo falta instalar `general-mobile`?
-
-**Sí, para preparar y actualizar el proyecto.** Después de ejecutar `/sdd_mobile`, el proyecto ya tiene los agentes, las skills y las reglas, y el flujo SDD funciona aunque el plugin no esté instalado. Pero el plugin sigue haciendo falta para:
-
-- **El propio comando `/sdd_mobile`** y su script: sin el plugin, el comando no existe.
-- **Las actualizaciones**: las mejoras de skills, agentes y reglas llegan al proyecto actualizando el plugin y ejecutando de nuevo `/sdd_mobile`. Las copias del proyecto no se actualizan solas.
-
-Resumen: instala `general-mobile`, ejecuta `/sdd_mobile` en cada proyecto y vuelve a ejecutarlo cuando actualices el plugin.
 
 ### Flujo SDD: comprobación, estado de las tareas y agentes
 
@@ -335,7 +328,7 @@ La skill `spec-driven-development` guía cada funcionalidad por cinco etapas con
 
 #### 1. Comprobación antes de empezar (`/sdd_init`)
 
-**La skill la ejecuta automáticamente al empezar cualquier flujo SDD**, antes de leer código o tocar nada. También puedes lanzarla tú:
+**Se ejecuta automáticamente al final de `ias sdd` (y de `/sdd_mobile`) y al empezar cualquier flujo SDD**, antes de leer código o tocar nada. También puedes lanzarla tú cuando quieras:
 
 ```text
 /sdd_init
@@ -348,7 +341,7 @@ Ejecuta `skills/spec-driven-development/scripts/sdd-check.sh` (usa la copia del 
 |---|---|
 | Es un proyecto mobile y un repositorio Git | Aviso |
 | Están las referencias de la skill (`GENERIC_RULES.md`, `MOBILE_GUIDELINES.md`, plantillas de spec, plan y `TASKS.json`) | **Error** |
-| El proyecto se ha preparado con `/sdd_mobile` | Aviso |
+| El proyecto se ha preparado con `ias sdd` | Aviso |
 | Están los cuatro agentes SDD | Aviso (sin ellos, el agente principal hace su trabajo) |
 | `AGENTS.md` tiene las reglas de `general-mobile` | Aviso |
 | El CLI `mobiai` está instalado y MobiAI Brain inicializado (SDD lo necesita) | **Error** |
@@ -367,7 +360,7 @@ El resultado puede ser:
 
 - **`LISTO`**: todo está correcto.
 - **`LISTO CON AVISOS`**: la skill te los cuenta y sigue.
-- **`BLOQUEADO`**: hay algún error. La skill se para hasta que lo corrijas, casi siempre ejecutando `/sdd_mobile`.
+- **`BLOQUEADO`**: hay algún error. La skill se para hasta que lo corrijas, casi siempre ejecutando `ias sdd`.
 
 Para validar `TASKS.json` usa `python` o, si no está, `node`.
 
@@ -431,7 +424,7 @@ El agente `test-reviewer` se ha eliminado: su trabajo lo hace ahora `code-review
 
 #### Publicar cambios en `general-mobile`
 
-Claude Code y Cursor solo actualizan un plugin si cambia su versión. Después de modificar algo en `plugins/general-mobile/` (por ejemplo, el comando), ejecuta `ias update`: detecta el cambio, sube la versión PATCH en los manifiestos y en los dos `marketplace.json` y lo publica. Después, en cada equipo: `/plugin marketplace update ia-skills`, `/plugin update general-mobile@ia-skills` y `/sdd_mobile` en el proyecto.
+Claude Code y Cursor solo actualizan un plugin si cambia su versión. Después de modificar algo en `plugins/general-mobile/` (por ejemplo, el comando), ejecuta `ias update`: detecta el cambio, sube la versión PATCH en los manifiestos y en los dos `marketplace.json` y lo publica. Después, en cada equipo: `/plugin marketplace update ia-skills`, `/plugin update general-mobile@ia-skills` y `ias sdd` en el proyecto.
 
 ### Elegir los plugins con `ias plugins` (recomendado)
 
@@ -466,7 +459,7 @@ El comando:
 2. Lee qué plugins de `ia-skills` hay ya instalados en ese proyecto.
 3. Instala los marcados que faltan y desinstala los desmarcados, con `claude plugin install` / `claude plugin uninstall`.
 
-Al terminar, reinicia Claude Code y ejecuta `/sdd_mobile` en el proyecto.
+Al terminar, reinicia Claude Code. Si aún no has preparado el proyecto, ejecuta antes `ias sdd`.
 
 Opciones:
 
@@ -493,10 +486,10 @@ Si prefieres hacerlo a mano en lugar de con `ias plugins`:
 /plugin install android@ia-skills
 ```
 
-Después, en cada proyecto mobile:
+Antes o después, prepara cada proyecto mobile desde una terminal en su carpeta:
 
-```text
-/sdd_mobile
+```powershell
+ias sdd
 ```
 
 Para añadir un plugin opcional, usa el mismo comando con su nombre:
@@ -513,7 +506,7 @@ Actualizar:
 /plugin update android@ia-skills
 ```
 
-Actualiza también los plugins opcionales que tengas instalados y, si se ha actualizado `general-mobile`, ejecuta de nuevo `/sdd_mobile` en el proyecto.
+Actualiza también los plugins opcionales que tengas instalados y, si se ha actualizado `general-mobile`, ejecuta de nuevo `ias sdd` en el proyecto.
 
 | Comando | Descripción |
 |---|---|
@@ -522,14 +515,15 @@ Actualiza también los plugins opcionales que tengas instalados y, si se ha actu
 | `/plugin install <plugin>@ia-skills` | Instala un plugin |
 | `/plugin update <plugin>@ia-skills` | Actualiza un plugin |
 | `/plugin` | Abre el gestor de plugins |
-| `/sdd_mobile` | Prepara el proyecto mobile con `general-mobile` |
+| `ias sdd` (terminal) | Prepara el proyecto mobile con `general-mobile` y comprueba que está listo para SDD |
+| `/sdd_mobile` | Lo mismo que `ias sdd`, desde el chat (sin IAS) |
 | `/sdd_init` | Comprueba que el proyecto está listo para SDD y muestra el estado de las funcionalidades |
 
 ### Instalar en Cursor
 
 Instala y actualiza los plugins desde **Customize → Marketplace**.
 Busca `ia-skills` y selecciona los plugins necesarios para el proyecto.
-Después, ejecuta `/sdd_mobile` en el chat del proyecto mobile (y de nuevo cada vez que actualices `general-mobile`).
+Prepara el proyecto con `ias sdd --cursor` en una terminal (o `/sdd_mobile` en el chat), y de nuevo cada vez que actualices `general-mobile`.
 
 ## 4. Cómo instalar plugins externos que pueden ser útiles
 
