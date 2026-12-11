@@ -56,6 +56,13 @@ Los cambios que no afectan al comportamiento (erratas, comentarios, formato) sig
 
 3. Instala el CLI `ias` con `IAS-instalador-git-staged-seguro/Install-IAS.cmd`.
 4. Comprueba que funciona: `ias help` muestra los comandos y `ias status`, que las rutas son válidas.
+5. Añade el marketplace de plugins a Claude Code. Dentro de `claude`:
+
+   ```text
+   /plugin marketplace add martajimpac/skills
+   ```
+
+   Si se te olvida, `ias plugins` lo añade solo la primera vez que lo ejecutes.
 
 Necesitas también Git for Windows (su `bash`), Python o Node y Claude Code. Más detalles en [docs/ias.md](docs/ias.md).
 
@@ -163,26 +170,7 @@ Para Cursor: `ias sdd --cursor` y marca los plugins en **Customize → Marketpla
 
 ### Instalación de plugins
 
-Añade el marketplace una sola vez:
-
-```text
-/plugin marketplace add martajimpac/skills
-```
-
-Instala los plugins que necesites:
-
-```text
-/plugin install general-mobile@ia-skills
-/plugin install android@ia-skills
-/plugin install android-ai@ia-skills
-/plugin install android-migration@ia-skills
-/plugin install android-play@ia-skills
-/plugin install android-video@ia-skills
-/plugin install android-wear-xr@ia-skills
-/plugin install flutter@ia-skills
-/plugin install ios@ia-skills
-/plugin install kmp@ia-skills
-```
+Se instalan con `ias plugins` desde la carpeta del proyecto. Si prefieres instalarlos a mano en Claude Code, mira [docs/plugins.md](docs/plugins.md#instalar-los-plugins-a-mano).
 
 ### Mantenimiento automático con IAS
 

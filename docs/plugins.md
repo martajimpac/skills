@@ -152,44 +152,55 @@ Si la entrada no es un teclado (por ejemplo, en un script), en lugar de la lista
 
 `ias plugins` solo gestiona Claude Code. En Cursor, marca los mismos plugins en **Customize → Marketplace**.
 
-## Instalar en Claude Code
+## Instalar los plugins a mano
 
-Si prefieres hacerlo a mano en lugar de con `ias plugins`:
+Lo normal es usar `ias plugins` (ver arriba). Si prefieres hacerlo a mano en Claude Code, dentro de `claude` en la carpeta del proyecto:
 
-```text
-/plugin marketplace add martajimpac/skills  #SOLO LA PRIMERA VEZ
-/plugin install general-mobile@ia-skills
-/plugin install android@ia-skills
-```
+1. Añade el marketplace, solo la primera vez en cada equipo (si seguiste la [instalación del harness](../README.md#instalar-el-harness-una-vez-por-equipo), ya está):
 
-Antes o después, prepara cada proyecto mobile desde una terminal en su carpeta:
+   ```text
+   /plugin marketplace add martajimpac/skills
+   ```
 
-```powershell
-ias sdd
-```
+2. Instala `general-mobile` y los plugins de tu tipo de proyecto (ver [Qué plugins instalar](#qué-plugins-instalar)):
 
-Para añadir un plugin opcional, usa el mismo comando con su nombre:
+   ```text
+   /plugin install general-mobile@ia-skills
+   /plugin install android@ia-skills
+   /plugin install android-ai@ia-skills
+   /plugin install android-migration@ia-skills
+   /plugin install android-play@ia-skills
+   /plugin install android-video@ia-skills
+   /plugin install android-wear-xr@ia-skills
+   /plugin install flutter@ia-skills
+   /plugin install ios@ia-skills
+   /plugin install kmp@ia-skills
+   ```
 
-```text
-/plugin install android-play@ia-skills
-```
+   Ejecuta solo las líneas de los plugins que necesites.
 
-Actualizar:
+3. Prepara el proyecto desde una terminal en su carpeta, si aún no lo has hecho:
+
+   ```powershell
+   ias sdd
+   ```
+
+Para actualizar los plugins:
 
 ```text
 /plugin marketplace update ia-skills
-/plugin update general-mobile@ia-skills
-/plugin update android@ia-skills
+/plugin update <plugin>@ia-skills
 ```
 
-Actualiza también los plugins opcionales que tengas instalados y, si se ha actualizado `general-mobile`, ejecuta de nuevo `ias sdd` en el proyecto.
+Hazlo con cada plugin que tengas instalado y, si se ha actualizado `general-mobile`, ejecuta de nuevo `ias sdd` en el proyecto.
 
 | Comando | Descripción |
 |---|---|
-| `/plugin marketplace add <repositorio>` | Añade el marketplace |
+| `/plugin marketplace add martajimpac/skills` | Añade el marketplace (una vez por equipo) |
 | `/plugin marketplace update ia-skills` | Actualiza el catálogo |
 | `/plugin install <plugin>@ia-skills` | Instala un plugin |
 | `/plugin update <plugin>@ia-skills` | Actualiza un plugin |
+| `/plugin uninstall <plugin>@ia-skills` | Desinstala un plugin |
 | `/plugin` | Abre el gestor de plugins |
 | `ias sdd` (terminal) | Prepara el proyecto mobile con `general-mobile` y comprueba que está listo para SDD |
 | `/sdd_mobile` | Lo mismo que `ias sdd`, desde el chat (sin IAS) |

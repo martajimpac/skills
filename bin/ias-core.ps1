@@ -545,7 +545,7 @@ function Update-IASRepositoryReadme([string]$RepoRoot) {
     $structure = $treeLines -join "`r`n"
 
     $pluginLines = @('## Plugins', '', '| Plugin | Skills | Agentes | Descripción |', '|---|---:|---:|---|')
-    $installLines = @('', '### Instalación de plugins', '', 'Añade el marketplace una sola vez:', '', '```text', '/plugin marketplace add martajimpac/skills', '```', '', 'Instala los plugins que necesites:', '', '```text')
+    $installLines = @('', '### Instalación de plugins', '', 'Se instalan con `ias plugins` desde la carpeta del proyecto. Si prefieres instalarlos a mano en Claude Code, mira [docs/plugins.md](docs/plugins.md#instalar-los-plugins-a-mano).')
     foreach ($pluginDir in $pluginDirs) {
         $skillDirs = @()
         $skillsRoot = Join-Path $pluginDir.FullName 'skills'
@@ -559,9 +559,8 @@ function Update-IASRepositoryReadme([string]$RepoRoot) {
         $skillNames = @($skillDirs | ForEach-Object { $_.Name }) -join ', '
         $detail = if ($skillNames) { $description + '<br><sub>' + $skillNames.Replace('|','\|') + '</sub>' } else { $description }
         $pluginLines += ('| `' + $pluginDir.Name + '` | ' + $skillDirs.Count + ' | ' + $agentCount + ' | ' + $detail + ' |')
-        $installLines += ('/plugin install ' + $pluginDir.Name + '@ia-skills')
     }
-    $installLines += @('```', '', '### Mantenimiento automático con IAS', '', 'Ejecuta `ias update` para actualizar MobiAI, sincronizar las Skills existentes, importar Skills nuevas, sincronizar la estructura completa de los plugins locales (incluidos agentes, comandos, hooks, scripts y recursos), crear los manifiestos `plugin.json` que falten, registrar los plugins en `marketplace.json`, actualizar esta sección del README, incrementar las versiones PATCH modificadas y publicar los cambios mediante Git.', '', '`config.json` es configuración local y no se publica. Usa `ignoredSkills` para excluir Skills y `modifiedSkills` para proteger Skills personalizadas: cuando cambie su fuente, IAS te preguntará si quieres aplicar la actualización o conservar tu versión local. Puedes indicar `plugin/skill` o solo el nombre de la Skill. IAS limita el commit a los plugins, el marketplace, este README y los archivos de código IAS gestionados; no incluye configuraciones personales.', '')
+    $installLines += @('', '### Mantenimiento automático con IAS', '', 'Ejecuta `ias update` para actualizar MobiAI, sincronizar las Skills existentes, importar Skills nuevas, sincronizar la estructura completa de los plugins locales (incluidos agentes, comandos, hooks, scripts y recursos), crear los manifiestos `plugin.json` que falten, registrar los plugins en `marketplace.json`, actualizar esta sección del README, incrementar las versiones PATCH modificadas y publicar los cambios mediante Git.', '', '`config.json` es configuración local y no se publica. Usa `ignoredSkills` para excluir Skills y `modifiedSkills` para proteger Skills personalizadas: cuando cambie su fuente, IAS te preguntará si quieres aplicar la actualización o conservar tu versión local. Puedes indicar `plugin/skill` o solo el nombre de la Skill. IAS limita el commit a los plugins, el marketplace, este README y los archivos de código IAS gestionados; no incluye configuraciones personales.', '')
     $pluginSection = ($pluginLines + $installLines) -join "`r`n"
 
     # Actualiza exclusivamente el bloque de árbol dentro de ## Estructura.
