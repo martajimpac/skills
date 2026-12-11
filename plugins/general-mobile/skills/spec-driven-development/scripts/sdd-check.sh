@@ -159,9 +159,25 @@ for f in docs/features/*/TASKS.json; do
 done
 [ $count -eq 0 ] && echo "  (ninguna todavía)"
 
+# 9. Lista global de funcionalidades (docs/features/features.json)
+if [ -n "$json_tool" ]; then
+  if [ "$json_tool" = node ]; then out="$(node "$skill_dir/scripts/features.js" check "$PWD" 2>&1)"
+  else out="$(PYTHONIOENCODING=utf-8 "$json_tool" "$skill_dir/scripts/features.py" check "$PWD" 2>&1)"; fi
+  while IFS= read -r line; do
+    case "$line" in
+      OK\ *)    ok "${line#OK }" ;;
+      WARN\ *)  warn "${line#WARN }" ;;
+      ERROR\ *) err "${line#ERROR }" ;;
+      INFO\ *)  echo "          ${line#INFO }" ;;
+      "") ;;
+      *)        err "features.json: $line" ;;
+    esac
+  done <<< "$out"
+fi
+
 if [ -n "$feature" ]; then
   if [ -f "docs/features/$feature/TASKS.json" ]; then echo "Funcionalidad '$feature': existe; continúa desde su TASKS.json."
-  else echo "Funcionalidad '$feature': nueva; crea docs/features/$feature/TASKS.json a partir de references/TASKS_TEMPLATE.json."
+  else echo "Funcionalidad '$feature': nueva; crea docs/features/$feature/TASKS.json a partir de references/TASKS_TEMPLATE.json y añádela a docs/features/features.json."
   fi
 fi
 

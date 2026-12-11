@@ -1112,7 +1112,7 @@ function Invoke-AutomaticGitCommitPush([string]$RepoRoot) {
     }
     if (-not [string]::IsNullOrWhiteSpace($stagedList.StdOut)) {
         $managedPaths = @("plugins", ".claude-plugin/marketplace.json", ".cursor-plugin/marketplace.json")
-        foreach ($optionalPath in @("README.md", "ias-core.ps1", "bin/ias-core.ps1", "Install-IAS.ps1")) {
+        foreach ($optionalPath in @("README.md", "docs", "ias-core.ps1", "bin/ias-core.ps1", "Install-IAS.ps1")) {
             if (Test-Path -LiteralPath (Join-Path $RepoRoot ($optionalPath.Replace('/', '\')))) { $managedPaths += $optionalPath }
         }
         $stagedManaged = @($stagedList.StdOut -split "`r?`n" | Where-Object {
@@ -1133,7 +1133,7 @@ function Invoke-AutomaticGitCommitPush([string]$RepoRoot) {
 
     # Añadir plugins, marketplace, documentación y código IAS. Nunca incluir config.json.
     $managedPaths = @("plugins", ".claude-plugin/marketplace.json", ".cursor-plugin/marketplace.json")
-    foreach ($optionalPath in @("README.md", "ias-core.ps1", "bin/ias-core.ps1", "Install-IAS.ps1")) {
+    foreach ($optionalPath in @("README.md", "docs", "ias-core.ps1", "bin/ias-core.ps1", "Install-IAS.ps1")) {
         if (Test-Path -LiteralPath (Join-Path $RepoRoot ($optionalPath.Replace('/', '\')))) { $managedPaths += $optionalPath }
     }
     $addResult = Invoke-GitNative -WorkingDirectory $RepoRoot -Arguments (@("add", "--all", "--") + $managedPaths)

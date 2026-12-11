@@ -5,6 +5,7 @@
 #   2. Copia las skills del plugin a .claude/skills (Claude Code) o .cursor/skills (Cursor).
 #   3. Inicializa MobiAI Brain (init + scan) y Graph si MobiAI está instalado.
 #   4. Pone las reglas de RULES.md del plugin al principio de AGENTS.md (lo crea si no existe).
+#   5. Crea docs/features/features.json (lista global de funcionalidades) si no existe.
 #
 # Guarda la versión aplicada en .claude/general-mobile.version (o .cursor/...). Si ya
 # existe, trata la ejecución como actualización: sobrescribe solo los agentes y las skills
@@ -13,7 +14,8 @@
 #
 # Uso: project-init.sh [claude|cursor] [ruta-del-proyecto]
 # Saltar pasos: SDD_AGENTS_AUTO_COPY=0 (agentes) / SDD_SKILLS_AUTO_COPY=0 (skills) /
-#   MOBIAI_AUTO_INIT=0 (MobiAI) / AGENTS_MD_AUTO_RULES=0 (AGENTS.md).
+#   MOBIAI_AUTO_INIT=0 (MobiAI) / AGENTS_MD_AUTO_RULES=0 (AGENTS.md) /
+#   SDD_FEATURES_AUTO_INIT=0 (features.json).
 
 client="${1:-claude}"
 plugin_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -188,6 +190,26 @@ if [ "${AGENTS_MD_AUTO_RULES:-1}" != "0" ] && [ -f "$rules_file" ]; then
     cat "$tmp" > AGENTS.md && done_items+=("$msg")
   fi
   rm -f "$tmp"
+fi
+
+# 5. Lista global de funcionalidades (docs/features/features.json), solo si no existe.
+# Se rellena con las funcionalidades que ya tienen docs/features/<nombre>/TASKS.json.
+features_scripts="$plugin_root/skills/spec-driven-development/scripts"
+if [ "${SDD_FEATURES_AUTO_INIT:-1}" != "0" ] && [ ! -f docs/features/features.json ]; then
+  features_out=""
+  for t in python3 python; do
+    if "$t" -c "import json" >/dev/null 2>&1; then
+      features_out="$(PYTHONIOENCODING=utf-8 "$t" "$features_scripts/features.py" init "$PWD" 2>&1)"; break
+    fi
+  done
+  if [ -z "$features_out" ] && command -v node >/dev/null 2>&1; then
+    features_out="$(node "$features_scripts/features.js" init "$PWD" 2>&1)"
+  fi
+  case "$features_out" in
+    "INFO features.json creado"*) done_items+=("docs/features/features.json creado (lista global de funcionalidades) con ${features_out#INFO features.json creado con }") ;;
+    "") say "general-mobile: no hay python ni node; no se ha creado docs/features/features.json." ;;
+    *) say "general-mobile: no se pudo crear docs/features/features.json: $features_out" ;;
+  esac
 fi
 
 # Marca con la versión aplicada.

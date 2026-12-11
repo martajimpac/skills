@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "features": [
+    {
+      "name": "<feature-folder-name>",
+      "title": "<short title>",
+      "description": "<one or two sentences: what the user gets>",
+      "status": "pending",
+      "sdd": true
+    }
+  ],
+  "updatedAt": "<ISO-8601 date-time>"
+}

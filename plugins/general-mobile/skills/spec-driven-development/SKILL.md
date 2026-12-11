@@ -32,6 +32,7 @@ The user can run the same check with the `/sdd_init` command.
 - **`Resultado: BLOQUEADO`** (exit code 1): stop. Show the `[ERROR]` lines and how to fix them (usually running `ias sdd` in a terminal from the project folder). Do not continue until the user fixes them or explicitly tells you to continue without them.
 - **`[AVISO]` lines**: tell the user and continue.
 - **Feature list**: use it to resume. If the feature already has a `TASKS.json`, continue from its `stage`, `approvals` and pending tasks instead of starting again.
+- **Global feature list** (`docs/features/features.json`): the check shows the feature in progress, the blocked ones and the pending ones in order. If the user asks for "the next feature" (or similar) without naming one, take the `Siguiente pendiente` it prints.
 
 Never claim the check passed without running it and reading its output.
 
@@ -62,6 +63,24 @@ Rules:
 - Update it whenever the stage changes, an approval is given, or a task starts, finishes or is blocked. Keep it valid JSON.
 - A task is `done` only when its validation has been executed and passed. Record the evidence in `result`.
 - Never set an approval to `true` on the user's behalf.
+
+### Global feature list: `docs/features/features.json`
+
+The project keeps one list of all features, done and to do (format in `references/FEATURES_TEMPLATE.json`; `ias sdd` creates it). Each entry has `name` (the feature folder), `title`, `description`, `status` (`pending`, `in_progress`, `done`, `blocked`; add `blockedReason` when blocked) and `sdd` (`true` if the feature follows the full workflow). The order of the `pending` entries is the order in which they will be done. Details stay in each feature's `SPEC.md` and `TASKS.json`.
+
+Rules (the check enforces them):
+
+- **Only one feature `in_progress` at a time.** Before starting another, the current one must be `done`, or `blocked` with a `blockedReason` agreed with the user.
+- Every folder in `docs/features/` with a `TASKS.json` must be in the list.
+- A feature is `done` in the list only when its `TASKS.json` has `stage: "done"`.
+
+The main agent keeps it up to date, together with `TASKS.json`:
+
+- **Starting a feature**: add it if it is not listed (or take its `pending` entry) and set it to `in_progress` when you create its `TASKS.json`.
+- **Finishing**: set it to `done` when its `TASKS.json` reaches `stage: "done"`.
+- **Blocked**: set it to `blocked` with a `blockedReason` when it cannot continue (for example, it waits for a manual test by the user).
+- **New ideas** the user wants for later: add them as `pending` (with `title` and `description`), without starting them. Change the order of the pending entries only if the user asks.
+- Update `updatedAt` on every change and keep the file valid JSON.
 
 **Lightweight workflow (`useSdd: false`)**: set `stage` to `implementation`, list the tasks, make the change, verify it, set `stage` to `done` and report. If the change turns out to affect behavior, set `useSdd` to `true` and restart at the specification.
 
