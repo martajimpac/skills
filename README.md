@@ -118,6 +118,52 @@ Cómo funciona `modifiedSkills` en cada `ias update`:
 
 ## 3. Cómo instalar y actualizar plugins en un repositorio nuevo
 
+### Resumen: qué hacer en cada proyecto nuevo
+
+Haz estos pasos **una vez en cada proyecto**:
+
+1. **Instala los plugins.** En una terminal, desde la carpeta del proyecto, ejecuta:
+
+   ```powershell
+   ias plugins
+   ```
+
+   Pulsa la letra del tipo de proyecto (`A` Android, `V` Android vídeo, `K` KMP, `I` iOS, `F` Flutter, `R` React Native). Si hace falta, marca o desmarca plugins sueltos con Espacio. Después pulsa Enter y confirma. `general-mobile` siempre va marcado.
+
+2. **Reinicia Claude Code** en el proyecto.
+
+3. **Prepara el proyecto.** En Claude Code, ejecuta:
+
+   ```text
+   /sdd_mobile
+   ```
+
+   Copia al proyecto los agentes SDD (`.claude/agents/`) y las skills de `general-mobile` (`.claude/skills/`), añade las reglas a `AGENTS.md` e inicializa MobiAI Brain y Graph. El escaneo puede tardar unos minutos.
+
+4. **Comprueba que todo está bien** (opcional):
+
+   ```text
+   /sdd_init
+   ```
+
+   Si el resultado es `LISTO` o `LISTO CON AVISOS`, ya puedes trabajar. Si es `BLOQUEADO`, normalmente basta con ejecutar otra vez `/sdd_mobile` o instalar el CLI `mobiai`.
+
+5. **Sube los cambios a Git**: `.claude/` (agentes, skills y `settings.json`) y `AGENTS.md`. Así, quien clone el proyecto tendrá lo mismo.
+
+**Cuando se actualice `general-mobile`**, ejecuta esto en cada proyecto:
+
+```text
+/plugin marketplace update ia-skills
+/plugin update general-mobile@ia-skills
+/sdd_mobile
+```
+
+> `ias update` no se ejecuta por proyecto: actualiza las Skills del repositorio de plugins (`~\.ias`), no tu proyecto.
+>
+> `/sdd_mobile` se puede ejecutar todas las veces que quieras: si ya está todo al día, no cambia nada, y no sobrescribe los agentes ni las skills que hayas modificado a mano.
+
+### Qué plugins instalar
+
 La forma más fácil es ejecutar `ias plugins` en la carpeta del proyecto y marcar los plugins o el grupo que necesitas (ver [Elegir los plugins con `ias plugins`](#elegir-los-plugins-con-ias-plugins-recomendado)).
 
 Si es una aplicación móvil, instala siempre primero `general-mobile` y después los plugins específicos del proyecto:
@@ -230,14 +276,7 @@ Lo necesario en cualquier app Android con Kotlin y Jetpack Compose. También inc
 | Comando `/sdd_init` | `plugins/general-mobile/commands/sdd_init.md` | Comprueba que el proyecto está listo para SDD. |
 | Script de comprobación | `plugins/general-mobile/skills/spec-driven-development/scripts/sdd-check.sh` | Hace la comprobación. Lo ejecutan la skill SDD (siempre, al empezar) y `/sdd_init`. Va dentro de la skill para que se copie al proyecto con ella. |
 
-#### Historia: de automático a `/sdd_mobile`
-
-1. **Al principio**, `general-mobile` preparaba el proyecto **automáticamente** con un hook al instalar o actualizar el plugin.
-2. **Después**, el hook se quitó y se sustituyó por un comando manual, `/mobile-init`.
-3. **Después**, ese comando pasó a llamarse **`/sdd_mobile`**. Hace lo mismo que antes hacía el plugin solo: ejecuta `scripts/project-init.sh`. Si usabas `/mobile-init`, usa ahora `/sdd_mobile`.
-4. **Ahora**, `/sdd_mobile` además **copia las skills de `general-mobile` al proyecto**. Antes solo copiaba los agentes y las reglas, y las skills se usaban únicamente desde el plugin.
-
-Por eso instalar el plugin **no modifica el proyecto**: hay que ejecutar `/sdd_mobile` a mano.
+Instalar el plugin **no modifica el proyecto**: hay que ejecutar `/sdd_mobile` a mano.
 
 #### Cómo usarlo
 
