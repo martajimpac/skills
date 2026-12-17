@@ -50,10 +50,10 @@ Si no tienes IAS (por ejemplo, en Cursor o en un equipo sin IAS), instala `gener
 5. **Pone las reglas de `RULES.md` al principio de `AGENTS.md`**, entre los marcadores `<!-- general-mobile:rules:begin -->` y `<!-- general-mobile:rules:end -->`. Si `AGENTS.md` no existe, lo crea; si existe, actualiza el bloque y conserva el resto del archivo.
 6. **Guarda la versión aplicada** en `.claude/general-mobile.version` (o `.cursor/general-mobile.version`), junto con el hash de cada agente y cada skill copiados. Así, en la siguiente ejecución sabe si es una instalación o una actualización y qué has modificado.
 7. **Muestra un resumen** de lo que ha cambiado (o "todo estaba ya al día").
-8. **Crea la lista global de funcionalidades** `docs/features/features.json` si no existe (ver [Lista global de funcionalidades](#3-lista-global-de-funcionalidades-featuresjson)).
+8. **Crea la lista global de funcionalidades** `docs/features/features.json` si no existe (ver [Lista global de funcionalidades](#3-lista-global-de-funcionalidades-featuresjson)) y **genera `docs/features/TASKS_GENERAL.md`** con el progreso de cada una.
 9. **Comprueba que el proyecto está listo para SDD**, igual que `/sdd_init` (ver [Comprobación antes de empezar](#1-comprobación-antes-de-empezar-sdd_init)), y muestra el resultado. Si es `BLOQUEADO`, `ias sdd` termina con error.
 
-`ias sdd` necesita el `bash` de Git for Windows. Para saltar un paso, define antes la variable de entorno correspondiente a `0`, por ejemplo `$env:MOBIAI_AUTO_INIT = '0'; ias sdd`: `SDD_AGENTS_AUTO_COPY` (agentes), `SDD_SKILLS_AUTO_COPY` (skills), `MOBIAI_AUTO_INIT` (MobiAI) `AGENTS_MD_AUTO_RULES` (`AGENTS.md`) o `SDD_FEATURES_AUTO_INIT` (`features.json`).
+`ias sdd` necesita el `bash` de Git for Windows. Para saltar un paso, define antes la variable de entorno correspondiente a `0`, por ejemplo `$env:MOBIAI_AUTO_INIT = '0'; ias sdd`: `SDD_AGENTS_AUTO_COPY` (agentes), `SDD_SKILLS_AUTO_COPY` (skills), `MOBIAI_AUTO_INIT` (MobiAI) `AGENTS_MD_AUTO_RULES` (`AGENTS.md`) o `SDD_FEATURES_AUTO_INIT` (`features.json` y `TASKS_GENERAL.md`).
 
 ### Ventajas de tener las skills en el proyecto
 
@@ -89,6 +89,8 @@ Ejecuta `skills/spec-driven-development/scripts/sdd-check.sh` (usa la copia del 
 | Quedan documentos en `ai-docs/` o funcionalidades con `TASKS.md` sin `TASKS.json` | Aviso |
 | Cada `docs/features/*/TASKS.json` es JSON válido y tiene los campos obligatorios | **Error** |
 | Existe la lista global `docs/features/features.json` | Aviso (`ias sdd` la crea) |
+| Si hay un spec general, sus tareas grandes están en `features.json` | Aviso (la skill SDD las crea) |
+| `TASKS_GENERAL.md` existe y está al día | Aviso (se regenera con `features.py sync` o con `ias sdd`) |
 | `features.json` es válido, tiene todas las carpetas de `docs/features/`, solo hay **una** funcionalidad `in_progress` y las `done` lo están también en su `TASKS.json` | **Error** |
 
 Además, muestra el estado de cada funcionalidad, por ejemplo:
@@ -174,6 +176,8 @@ Reglas:
 | `title`, `description` | Qué es, en una línea y en una o dos frases. El detalle va en su `SPEC.md`. |
 | `status` | `pending` (por hacer), `in_progress`, `done` o `blocked` (con `blockedReason`). |
 | `sdd` | Si sigue el flujo SDD completo. |
+| `source` | Opcional. Apartado del spec general del que sale. |
+| `generalSpec` (de la lista, no de cada entrada) | Ruta del spec general del que se han sacado las tareas grandes. Si falta y hay spec general, la comprobación avisa. |
 
 Cómo se usa:
 
@@ -187,6 +191,39 @@ Reglas, que la comprobación convierte en **error**:
 - **Solo una funcionalidad `in_progress` a la vez.** Para empezar otra, la actual tiene que estar `done` o `blocked`.
 - Toda carpeta de `docs/features/` con `TASKS.json` tiene que estar en la lista.
 - Una funcionalidad solo puede estar `done` en la lista si su `TASKS.json` está en `done`.
+
+#### Tareas grandes a partir del spec general
+
+El spec general es el `SPEC.md` de todo el proyecto, en la raíz o en `docs/`. La primera vez que se usa la skill SDD en el proyecto, el agente lo lee, lo compara con el código y con lo que ya está en la lista, y añade a `features.json` **una entrada por cada tarea grande que falte**. Después te enseña la lista para que la corrijas. Estar en la lista no aprueba nada: cada tarea pasa luego por su propia spec, su plan y sus aprobaciones.
+
+Lo hace el agente, no `ias sdd`, porque hay que entender el spec. Si cambias el spec general, pídele a Claude que actualice las tareas grandes.
+
+#### Progreso general: `TASKS_GENERAL.md`
+
+`docs/features/TASKS_GENERAL.md` muestra todas las tareas grandes y cuánto llevan:
+
+```markdown
+# TASKS GENERAL
+
+**Progreso: 1/3 tareas grandes hechas (33%)**
+
+Spec general: [SPEC.md](../../SPEC.md)
+
+## En curso
+
+- [ ] **Lista de comercios** (`commerce-list`): 3/5 tareas (60%), etapa: implementación
+  - Spec general: 2. Commerce list
+
+## Pendientes, en orden
+
+- [ ] **Detalle del comercio** (`commerce-detail`)
+
+## Hechas
+
+- [x] **Login** (`login`): 8/8 tareas (100%)
+```
+
+**Se genera solo** a partir de `features.json` y de cada `TASKS.json`: no lo edites a mano, porque se sobrescribe. La skill lo regenera cada vez que cambia el estado de una tarea, e `ias sdd` también.
 
 ### 4. Etapas y agentes
 

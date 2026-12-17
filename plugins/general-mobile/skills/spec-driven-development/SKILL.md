@@ -33,6 +33,7 @@ The user can run the same check with the `/sdd_init` command.
 - **`[AVISO]` lines**: tell the user and continue.
 - **Feature list**: use it to resume. If the feature already has a `TASKS.json`, continue from its `stage`, `approvals` and pending tasks instead of starting again.
 - **Global feature list** (`docs/features/features.json`): the check shows the feature in progress, the blocked ones and the pending ones in order. If the user asks for "the next feature" (or similar) without naming one, take the `Siguiente pendiente` it prints.
+- **General spec not yet broken down** (`[AVISO] Hay un spec general…`): create the big tasks from it as described in "Big tasks from the general spec" (section 2) before starting the feature.
 
 Never claim the check passed without running it and reading its output.
 
@@ -81,6 +82,29 @@ The main agent keeps it up to date, together with `TASKS.json`:
 - **Blocked**: set it to `blocked` with a `blockedReason` when it cannot continue (for example, it waits for a manual test by the user).
 - **New ideas** the user wants for later: add them as `pending` (with `title` and `description`), without starting them. Change the order of the pending entries only if the user asks.
 - Update `updatedAt` on every change and keep the file valid JSON.
+
+### Big tasks from the general spec
+
+The general spec is the project-wide `SPEC.md` (in the project root or in `docs/`), not a feature's `SPEC.md`. Break it down into the big tasks of the project and record them in `features.json`:
+
+1. Read the whole general spec and compare it with the entries already in the list and with the existing code.
+2. Add one entry for each big piece of work in the spec that is not listed: something that will have its own feature folder, not a subtask. Set `source` to the spec section (for example, `2. Commerce list`) and order the `pending` entries by dependency, then by the order of the spec.
+3. Set the status from evidence. Work that is missing or incomplete is `pending`; say in `description` what is left. Use `done` only if the code shows it is complete. Do not change the status of entries that were already listed; only add their `source`.
+4. Architecture rules and conventions are not tasks. Do not invent work that the spec does not ask for; if the spec defines no pending work, add nothing.
+5. Set the top-level `generalSpec` to the path of the spec, even if nothing was added. This records that it has been broken down.
+6. Regenerate `TASKS_GENERAL.md`, show the user the resulting list and ask them to correct it if needed. Adding a task to the list does not approve it: each one still goes through its own spec, plan and approvals.
+
+Do it again when the general spec changes. If a listed task is no longer in the spec, ask the user before removing it. If there is no general spec, skip this section; do not create one unless the user asks.
+
+### Overall progress: `docs/features/TASKS_GENERAL.md`
+
+Readable view of all the big tasks and their progress. It is **generated** from `features.json` and each `TASKS.json`; never edit it by hand. After every change to `features.json` or to any `TASKS.json`, run:
+
+```bash
+python "<skill-dir>/scripts/features.py" sync "<project-root>"
+```
+
+Without Python, use `node "<skill-dir>/scripts/features.js" sync "<project-root>"`.
 
 **Lightweight workflow (`useSdd: false`)**: set `stage` to `implementation`, list the tasks, make the change, verify it, set `stage` to `done` and report. If the change turns out to affect behavior, set `useSdd` to `true` and restart at the specification.
 
@@ -156,6 +180,7 @@ Report clearly:
 
 - What was implemented and what passed.
 - What failed, was skipped or is still pending, with the matching `TASKS.json` statuses.
+- The overall progress and the next big task, from `TASKS_GENERAL.md`.
 
 Never claim a build, test or check passed unless it ran and you saw the result. Consider saving reusable knowledge to MobiAI Brain.
 

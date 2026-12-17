@@ -11,6 +11,7 @@
 | **Skills** | Instrucciones para cada tipo de tarea: SDD, TDD, debugging, crashes, PRs, Compose… | `.claude/skills/` y los plugins |
 | **Agentes SDD** | Uno por etapa: `requirements-analyst`, `android-architect`, `android-developer` y `code-reviewer`. | `.claude/agents/` |
 | **Lista de funcionalidades** | Todas las funcionalidades del proyecto: hechas, en curso, bloqueadas y pendientes. Solo una en curso a la vez. | `docs/features/features.json` |
+| **Progreso general** | Las tareas grandes del proyecto, sacadas del spec general (`SPEC.md` de la raíz), y cuánto lleva cada una. Se genera solo. | `docs/features/TASKS_GENERAL.md` |
 | **Documentos de cada funcionalidad** | Qué se pide (`SPEC.md`), cómo se hace (`PLAN.md`) y el estado de sus tareas (`TASKS.json`). | `docs/features/<funcionalidad>/` |
 | **Memoria del proyecto** | MobiAI Brain (decisiones, workarounds, bugs resueltos) y MobiAI Graph (quién usa qué). | `.mobiai/` |
 | **Comprobación** | Antes de empezar, verifica que todo lo anterior está en orden y muestra el estado. | Se ejecuta sola (`ias sdd`, skill SDD) |
@@ -36,7 +37,7 @@ Pídele a Claude, por ejemplo, *«haz la siguiente funcionalidad pendiente»* o 
 | 4. Implementación | `android-developer` | Código y tests, tarea a tarea, con TDD | Todas las tareas hechas o bloqueadas con motivo |
 | 5. Validación | `code-reviewer` | Revisión del código y los tests, con evidencias | Todos los `CA` verificados |
 
-Durante todo el proceso, el agente mantiene al día `TASKS.json` (etapa, aprobaciones y estado de cada tarea) y `features.json` (en curso, hecha o bloqueada). Por eso puedes cerrar la sesión y retomar el trabajo donde lo dejaste.
+Durante todo el proceso, el agente mantiene al día `TASKS.json` (etapa, aprobaciones y estado de cada tarea) y `features.json` (en curso, hecha o bloqueada), y regenera `TASKS_GENERAL.md` con el progreso de todo el proyecto. Por eso puedes cerrar la sesión y retomar el trabajo donde lo dejaste.
 
 Los cambios que no afectan al comportamiento (erratas, comentarios, formato) siguen un flujo ligero, sin spec ni plan.
 
@@ -76,7 +77,7 @@ En una terminal, desde la carpeta del proyecto:
    ias sdd
    ```
 
-   Copia las skills de `general-mobile` y los agentes SDD a `.claude/`, añade las reglas a `AGENTS.md`, inicializa MobiAI Brain y Graph y crea `docs/features/features.json`. Al terminar, ejecuta la comprobación: si dice `LISTO` o `LISTO CON AVISOS`, sigue; si dice `BLOQUEADO`, corrige los `[ERROR]` y repite.
+   Copia las skills de `general-mobile` y los agentes SDD a `.claude/`, añade las reglas a `AGENTS.md`, inicializa MobiAI Brain y Graph y crea `docs/features/features.json` y `docs/features/TASKS_GENERAL.md`. Al terminar, ejecuta la comprobación: si dice `LISTO` o `LISTO CON AVISOS`, sigue; si dice `BLOQUEADO`, corrige los `[ERROR]` y repite.
 
 2. **Instala los plugins del proyecto:**
 
@@ -105,7 +106,7 @@ Para Cursor: `ias sdd --cursor` y marca los plugins en **Customize → Marketpla
 
 | Documento | Contenido |
 |---|---|
-| [docs/sdd.md](docs/sdd.md) | El flujo SDD en detalle: qué hace `ias sdd` paso a paso, la comprobación, `TASKS.json`, `features.json` y los agentes. |
+| [docs/sdd.md](docs/sdd.md) | El flujo SDD en detalle: qué hace `ias sdd` paso a paso, la comprobación, `TASKS.json`, `features.json`, `TASKS_GENERAL.md` y los agentes. |
 | [docs/plugins.md](docs/plugins.md) | Para qué sirve cada plugin, cuáles instalar según el proyecto, `ias plugins` y la instalación manual en Claude Code y Cursor. |
 | [docs/ias.md](docs/ias.md) | El CLI `ias`: instalación, `ias update`, Skills ignoradas y modificadas y cómo publicar cambios. |
 | [docs/mcp.md](docs/mcp.md) | Servidores MCP externos útiles: Figma, Supabase y AWS. |

@@ -1,10 +1,12 @@
 {
   "schemaVersion": 1,
+  "generalSpec": "<path of the general spec once broken down into big tasks; omit if none>",
   "features": [
     {
       "name": "<feature-folder-name>",
       "title": "<short title>",
       "description": "<one or two sentences: what the user gets>",
+      "source": "<section of the general spec it comes from; omit if none>",
       "status": "pending",
       "sdd": true
     }
