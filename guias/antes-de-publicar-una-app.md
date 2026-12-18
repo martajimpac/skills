@@ -6,13 +6,26 @@ Lista de cosas que repasar antes de subir una versión a Google Play o al App St
 
 ## 1. Código y calidad
 
-- [ ] Todos los tests pasan: `ias test --all` (unitarios e instrumentados).
+- [ ] **Lanza todos los tests** y que pasen: `ias test --all --rerun` (unitarios e instrumentados, sin aprovechar resultados anteriores).
+- [ ] Existen tests de los flujos críticos de sesión, y pasan:
+  - **Login**: credenciales correctas, incorrectas, error de red y estado de carga.
+  - **Registro**: datos válidos, validaciones (email, contraseña), usuario ya existente y error de red.
+  - **Sesión guardada**: tras el login la sesión se persiste, la app arranca ya autenticada después de cerrarla (y tras la muerte del proceso), el token se renueva o caduca bien y el logout la borra.
 - [ ] `gradlew lintRelease` sin errores; revisa los avisos de seguridad y de rendimiento.
 - [ ] No queda código de depuración: logs con datos personales, `TODO` críticos, pantallas o menús de debug, URLs de entornos de prueba, datos de login precargados (solo en el source set `debug`).
 - [ ] `BuildConfig.DEBUG` y los flags de funcionalidades tienen el valor de producción.
-- [ ] Las claves y secretos no están en el código ni en el repositorio (`local.properties`, `google-services.json` según el caso, keystores).
-- [ ] La app apunta al backend de producción y este está desplegado y migrado antes que la app.
-- [ ] Si hay cambios de base de datos (Room, Core Data), hay migración y está probada desde la versión publicada anterior, no solo en instalación limpia.
+- [ ] **No hay contraseñas ni secretos hardcodeados**: ni contraseñas de prueba, ni claves de API, ni tokens, ni la contraseña del keystore en `build.gradle(.kts)`. Búscalos antes de publicar:
+
+  ```bash
+  git grep -n -i -E "password|passwd|contraseña|secret|api[_-]?key|token|Bearer " -- ':!*.md'
+  ```
+
+  Los secretos van en `local.properties`, variables de entorno o el gestor de secretos del CI, nunca en el repositorio (tampoco keystores ni `google-services.json` cuando no deba ser público).
+- [ ] **La URL del backend es la de release**: comprueba la `BASE_URL` del build type `release` (`buildConfigField`, flavors o `gradle.properties`) y míralo en el APK/AAB de release, no en el de debug. Ningún `localhost`, `10.0.2.2`, IP local, `staging` ni `dev`.
+- [ ] El backend de producción está desplegado y migrado antes que la app.
+- [ ] **Migraciones revisadas**: si cambió el esquema de la base de datos (Room, Core Data) hay migración para cada salto de versión, `exportSchema = true` con los esquemas versionados en Git, y un test de migración (`MigrationTestHelper`) desde la versión publicada anterior, no solo instalación limpia.
+- [ ] **Room en release sin `fallbackToDestructiveMigration`**: en release debe estar desactivado (no llamar a `fallbackToDestructiveMigration()`, o pasarle `false` / limitarlo a debug con `if (BuildConfig.DEBUG)`). Si está activo, una migración que falta borra en silencio los datos de los usuarios.
+- [ ] Migraciones del lado del servidor y de preferencias (DataStore, SharedPreferences) también revisadas.
 - [ ] Se ha probado la actualización sobre la versión anterior instalada (datos, sesión y preferencias se conservan).
 
 ## 2. Build de release (Android)
@@ -30,9 +43,12 @@ Lista de cosas que repasar antes de subir una versión a Google Play o al App St
 ## 3. Comportamiento en dispositivos reales
 
 - [ ] Probada en release en al menos un móvil de gama baja, uno actual y una tablet o plegable si la app los soporta.
-- [ ] Versión mínima de Android (`minSdk`) y la última versión probadas.
+- [ ] **Distintos niveles de API**: probada al menos en el `minSdk`, en una versión intermedia y en la última (por ejemplo, con emuladores de cada una). Atención a los cambios de comportamiento por versión: permisos de notificaciones (13+), fotos y vídeos (13+/14+), servicios en primer plano (14+), edge-to-edge obligatorio (15+), alarmas exactas (12+/14+).
 - [ ] Sin conexión, con conexión lenta y al recuperar la conexión: mensajes claros, sin bloqueos ni pérdida de datos.
-- [ ] Rotación, modo multiventana, tema oscuro, tamaño de fuente grande e idioma de derecha a izquierda si aplica.
+- [ ] **Cachés para no llamar a la API sin necesidad**: los datos que cambian poco (catálogos, configuración, perfil) se guardan en local (Room, DataStore o caché HTTP de OkHttp) y se muestran desde ahí; solo se vuelve a pedir a la API al caducar, al refrescar o cuando hay cambios. Comprueba en el log de red (o en el Network Inspector) que abrir y volver a una pantalla, rotar o volver de segundo plano no repite las mismas peticiones, y que el `ViewModel` no las relanza en cada recomposición.
+- [ ] **Texto en tamaño grande**: con el tamaño de fuente y de pantalla al máximo (Ajustes → Pantalla; Android 14+ llega al 200 %) ningún texto se corta, se solapa ni queda fuera de un botón; las pantallas hacen scroll y los diálogos caben. Usa `sp` para el texto y evita alturas fijas.
+- [ ] Rotación, modo multiventana, tema oscuro e idioma de derecha a izquierda si aplica.
+- [ ] **Segundo plano**: al mandar la app a segundo plano y volver (también después de horas) mantiene el estado y la sesión; las tareas en segundo plano (WorkManager, sincronización, subidas, descargas) terminan o se reanudan con la app cerrada, con el modo Doze y el ahorro de batería activos; los servicios en primer plano muestran su notificación y declaran su tipo; no hay trabajo innecesario que gaste batería.
 - [ ] Muerte del proceso: la app restaura el estado (opciones de desarrollador → "No mantener actividades").
 - [ ] Permisos: se piden en contexto, la app funciona si se deniegan y se explica cómo activarlos.
 - [ ] Notificaciones: permiso `POST_NOTIFICATIONS` (Android 13+), canales creados, el toque abre la pantalla correcta.
