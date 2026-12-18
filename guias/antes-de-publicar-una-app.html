@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Antes de publicar una app</title>
+<!-- Generado por guias/generar-html.ps1 desde el .md del mismo nombre: no edites este archivo, edita el .md y vuelve a generarlo. -->
+<style>
+  :root {
+    --bg: #f7f7f5; --card: #ffffff; --text: #1d1d1f; --muted: #6b6b70; --line: #e3e3e0;
+    --accent: #2f6f4f; --accent-soft: #e3f0e8; --code: #f0f0ec; --done: #9a9aa0;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #161617; --card: #1f1f21; --text: #ececef; --muted: #9b9ba3; --line: #313135;
+      --accent: #6cc196; --accent-soft: #1f3329; --code: #2a2a2d; --done: #707078;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { position: sticky; top: 0; z-index: 2; background: var(--bg); border-bottom: 1px solid var(--line); }
+  .bar { max-width: 860px; margin: 0 auto; padding: 12px 20px; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+  .bar label { font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+  .bar input[type=text], .bar select { font: inherit; font-size: 14px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--text); }
+  .bar input[type=text] { width: 150px; }
+  .bar button { font: inherit; font-size: 13px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--text); cursor: pointer; }
+  .bar button:hover { border-color: var(--accent); }
+  .progress { flex: 1 1 100%; display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--muted); }
+  .track { flex: 1; height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; }
+  .fill { height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+  main { max-width: 860px; margin: 0 auto; padding: 8px 20px 80px; }
+  h1 { font-size: 28px; margin: 24px 0 8px; }
+  h2 { font-size: 19px; margin: 32px 0 8px; display: flex; align-items: baseline; gap: 10px; }
+  h2 .count { font-size: 13px; font-weight: 500; color: var(--muted); }
+  h2.complete .count { color: var(--accent); }
+  p { margin: 8px 0; }
+  blockquote { margin: 12px 0; padding: 8px 14px; border-left: 3px solid var(--accent); background: var(--accent-soft); border-radius: 0 6px 6px 0; }
+  a { color: var(--accent); }
+  code { font: 13.5px ui-monospace, "Cascadia Code", Consolas, monospace; background: var(--code); padding: 1px 5px; border-radius: 4px; }
+  pre { background: var(--code); padding: 10px 12px; border-radius: 6px; overflow-x: auto; margin: 8px 0; }
+  pre code { padding: 0; background: none; }
+  ul.checklist { list-style: none; padding: 0; margin: 0; }
+  ul.checklist > li { background: var(--card); border: 1px solid var(--line); border-radius: 8px; margin: 6px 0; padding: 10px 12px; display: flex; gap: 10px; }
+  ul.checklist > li input { margin-top: 4px; width: 18px; height: 18px; accent-color: var(--accent); flex: none; cursor: pointer; }
+  ul.checklist > li .body { flex: 1; min-width: 0; }
+  ul.checklist > li .body > label { cursor: pointer; }
+  ul.checklist > li.done { background: transparent; }
+  ul.checklist > li.done .body { color: var(--done); }
+  ul.checklist > li.done .body > label { text-decoration: line-through; }
+  ul.checklist ul { margin: 6px 0 0; padding-left: 20px; }
+  body.hide-done ul.checklist > li.done { display: none; }
+  .saved { font-size: 12px; color: var(--muted); }
+  @media print {
+    header { position: static; }
+    .bar button, .bar select { display: none; }
+    ul.checklist > li { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <label>Proyecto <input type="text" id="project" placeholder="DocuMind" autocomplete="off"></label>
+    <label>Versión <input type="text" id="version" placeholder="1.2.0" autocomplete="off"></label>
+    <label>Guardadas <select id="saved"></select></label>
+    <label><input type="checkbox" id="hideDone"> Ocultar hechas</label>
+    <button id="export" title="Copia la lista con lo marcado como Markdown, para pegarla en un PR o issue">Copiar como Markdown</button>
+    <button id="reset" title="Desmarca todo en este proyecto y versión">Reiniciar</button>
+    <div class="progress"><div class="track"><div class="fill" id="fill"></div></div><span id="total"></span><span class="saved" id="savedNote"></span></div>
+  </div>
+</header>
+<main id="content"></main>
+
+<script id="guide-md" type="text/markdown">
+# Antes de publicar una app
+
+Lista de cosas que repasar antes de subir una versión a Google Play o al App Store. Sirve para la primera publicación y para cada actualización: marca lo que aplique y salta lo que no.
+
+**Para ir marcando lo hecho**, abre [antes-de-publicar-una-app.html](antes-de-publicar-una-app.html) en el navegador: guarda el progreso por proyecto y versión.
+
+> Los requisitos de las tiendas cambian cada año (nivel de API, privacidad, políticas). Antes de una publicación importante, confirma los vigentes en la documentación oficial de [Google Play](https://support.google.com/googleplay/android-developer/answer/11926878) y de [App Store Review](https://developer.apple.com/app-store/review/guidelines/). Para revisar las políticas de Play sobre el código, el plugin `android-play` tiene la skill `play-policy-insights`.
+
+## 1. Código y calidad
+
+- [ ] **Lanza todos los tests** y que pasen: `ias test --all --rerun` (unitarios e instrumentados, sin aprovechar resultados anteriores).
+- [ ] Existen tests de los flujos críticos de sesión, y pasan:
+  - **Login**: credenciales correctas, incorrectas, error de red y estado de carga.
+  - **Registro**: datos válidos, validaciones (email, contraseña), usuario ya existente y error de red.
+  - **Sesión guardada**: tras el login la sesión se persiste, la app arranca ya autenticada después de cerrarla (y tras la muerte del proceso), el token se renueva o caduca bien y el logout la borra.
+- [ ] `gradlew lintRelease` sin errores; revisa los avisos de seguridad y de rendimiento.
+- [ ] No queda código de depuración: logs con datos personales, `TODO` críticos, pantallas o menús de debug, URLs de entornos de prueba, datos de login precargados (solo en el source set `debug`).
+- [ ] `BuildConfig.DEBUG` y los flags de funcionalidades tienen el valor de producción.
+- [ ] **No hay contraseñas ni secretos hardcodeados**: ni contraseñas de prueba, ni claves de API, ni tokens, ni la contraseña del keystore en `build.gradle(.kts)`. Búscalos antes de publicar:
+
+  ```bash
+  git grep -n -i -E "password|passwd|contraseña|secret|api[_-]?key|token|Bearer " -- ':!*.md'
+  ```
+
+  Los secretos van en `local.properties`, variables de entorno o el gestor de secretos del CI, nunca en el repositorio (tampoco keystores ni `google-services.json` cuando no deba ser público).
+- [ ] **La URL del backend es la de release**: comprueba la `BASE_URL` del build type `release` (`buildConfigField`, flavors o `gradle.properties`) y míralo en el APK/AAB de release, no en el de debug. Ningún `localhost`, `10.0.2.2`, IP local, `staging` ni `dev`.
+- [ ] El backend de producción está desplegado y migrado antes que la app.
+- [ ] **Migraciones revisadas**: si cambió el esquema de la base de datos (Room, Core Data) hay migración para cada salto de versión, `exportSchema = true` con los esquemas versionados en Git, y un test de migración (`MigrationTestHelper`) desde la versión publicada anterior, no solo instalación limpia.
+- [ ] **Room en release sin `fallbackToDestructiveMigration`**: en release debe estar desactivado (no llamar a `fallbackToDestructiveMigration()`, o pasarle `false` / limitarlo a debug con `if (BuildConfig.DEBUG)`). Si está activo, una migración que falta borra en silencio los datos de los usuarios.
+- [ ] Migraciones del lado del servidor y de preferencias (DataStore, SharedPreferences) también revisadas.
+- [ ] Se ha probado la actualización sobre la versión anterior instalada (datos, sesión y preferencias se conservan).
+
+## 2. Build de release (Android)
+
+- [ ] `versionCode` incrementado y `versionName` actualizado.
+- [ ] `targetSdk` al nivel que exige Google Play este año y `compileSdk` al día.
+- [ ] R8 activado (`isMinifyEnabled = true`, `isShrinkResources = true`) y la app probada **en release**: las reglas de ProGuard que faltan solo fallan ahí (serialización, Retrofit, reflexión).
+- [ ] El archivo `mapping.txt` se sube a Play Console (y a Crashlytics) para desofuscar los crashes.
+- [ ] Bibliotecas nativas compatibles con páginas de memoria de 16 KB (obligatorio en Play para apps que apuntan a Android 15 o superior).
+- [ ] Se genera un **AAB** (`gradlew bundleRelease`), no un APK.
+- [ ] Firma: Play App Signing activado; la clave de subida (upload key) y sus contraseñas guardadas en un sitio seguro fuera del repositorio, con copia de seguridad.
+- [ ] Baseline Profile generado si el arranque o el scroll importan.
+- [ ] Tamaño de la descarga revisado en Play Console (App bundle explorer); sin recursos ni dependencias que no se usan.
+
+## 3. Comportamiento en dispositivos reales
+
+- [ ] Probada en release en al menos un móvil de gama baja, uno actual y una tablet o plegable si la app los soporta.
+- [ ] **Distintos niveles de API**: probada al menos en el `minSdk`, en una versión intermedia y en la última (por ejemplo, con emuladores de cada una). Atención a los cambios de comportamiento por versión: permisos de notificaciones (13+), fotos y vídeos (13+/14+), servicios en primer plano (14+), edge-to-edge obligatorio (15+), alarmas exactas (12+/14+).
+- [ ] Sin conexión, con conexión lenta y al recuperar la conexión: mensajes claros, sin bloqueos ni pérdida de datos.
+- [ ] **Cachés para no llamar a la API sin necesidad**: los datos que cambian poco (catálogos, configuración, perfil) se guardan en local (Room, DataStore o caché HTTP de OkHttp) y se muestran desde ahí; solo se vuelve a pedir a la API al caducar, al refrescar o cuando hay cambios. Comprueba en el log de red (o en el Network Inspector) que abrir y volver a una pantalla, rotar o volver de segundo plano no repite las mismas peticiones, y que el `ViewModel` no las relanza en cada recomposición.
+- [ ] **Texto en tamaño grande**: con el tamaño de fuente y de pantalla al máximo (Ajustes → Pantalla; Android 14+ llega al 200 %) ningún texto se corta, se solapa ni queda fuera de un botón; las pantallas hacen scroll y los diálogos caben. Usa `sp` para el texto y evita alturas fijas.
+- [ ] Rotación, modo multiventana, tema oscuro e idioma de derecha a izquierda si aplica.
+- [ ] **Segundo plano**: al mandar la app a segundo plano y volver (también después de horas) mantiene el estado y la sesión; las tareas en segundo plano (WorkManager, sincronización, subidas, descargas) terminan o se reanudan con la app cerrada, con el modo Doze y el ahorro de batería activos; los servicios en primer plano muestran su notificación y declaran su tipo; no hay trabajo innecesario que gaste batería.
+- [ ] Muerte del proceso: la app restaura el estado (opciones de desarrollador → "No mantener actividades").
+- [ ] Permisos: se piden en contexto, la app funciona si se deniegan y se explica cómo activarlos.
+- [ ] Notificaciones: permiso `POST_NOTIFICATIONS` (Android 13+), canales creados, el toque abre la pantalla correcta.
+- [ ] Deep links y App Links verificados (`adb shell am start -W -a android.intent.action.VIEW -d "<url>" <paquete>`).
+- [ ] Edge-to-edge: nada queda bajo la barra de estado, la de navegación o el teclado.
+- [ ] Accesibilidad: TalkBack recorre las pantallas principales, los botones tienen descripción, contraste suficiente y áreas táctiles de 48 dp.
+- [ ] Rendimiento: arranque en frío razonable, sin ANR ni tirones en listas (revisa Android Vitals de la versión anterior).
+
+## 4. Seguridad y privacidad
+
+- [ ] Todo el tráfico va por HTTPS; `network_security_config` sin excepciones de depuración en release.
+- [ ] Tokens y datos sensibles cifrados (Keystore, DataStore cifrado); nada sensible en logs ni en copias de seguridad (`allowBackup` / `dataExtractionRules`).
+- [ ] Componentes exportados (`exported="true"`) revisados: solo los necesarios, con permisos o validación de los intents.
+- [ ] WebViews: sin JavaScript ni acceso a archivos si no hacen falta.
+- [ ] Política de privacidad publicada en una URL pública y enlazada en la app y en la ficha.
+- [ ] Si la app permite crear cuenta, también permite **eliminarla** desde la app y desde una web (lo exigen Google Play y Apple).
+- [ ] Analítica y publicidad: consentimiento (RGPD/CMP) antes de recoger datos cuando aplique.
+
+## 5. Monitorización
+
+- [ ] Crashlytics (u otra herramienta) activado en release y probado con un crash de prueba.
+- [ ] Analítica de los eventos clave de la versión comprobada.
+- [ ] Se sabe dónde mirar después de publicar: Android Vitals, Crashlytics, reseñas.
+- [ ] Si hay forzado de actualización o configuración remota (Remote Config, In-App Updates), está probado.
+
+## 6. Google Play Console
+
+- [ ] **Data safety** (Seguridad de los datos) actualizado con lo que recogen la app **y sus SDK**.
+- [ ] Declaraciones al día: ID de publicidad, permisos sensibles (ubicación en segundo plano, fotos y vídeos, SMS, accesibilidad, alarmas exactas, tipos de servicio en primer plano), acceso a todos los archivos.
+- [ ] Clasificación de contenido, público objetivo (y política de familias si hay menores), app de noticias, app gubernamental o sanitaria si aplica.
+- [ ] Acceso para la revisión: usuario y contraseña de prueba si hay login, y que sigan funcionando.
+- [ ] Ficha de la tienda: título, descripción corta y larga, icono 512×512, gráfico destacado 1024×500, capturas de móvil (y de tablet si la soporta), en cada idioma.
+- [ ] Notas de la versión escritas en cada idioma.
+- [ ] Cuentas personales nuevas: la prueba cerrada previa con el mínimo de testers y días que exige Play antes de pasar a producción.
+- [ ] Publicación por fases: pista interna → cerrada → producción con **lanzamiento progresivo** (por ejemplo, 10 % → 50 % → 100 %) vigilando crashes.
+- [ ] Países, precio y compras dentro de la app (productos y suscripciones activos, probados con cuentas de prueba de licencia).
+
+## 7. App Store (iOS), si también se publica
+
+- [ ] Número de build incrementado y versión (`CFBundleShortVersionString`) actualizada.
+- [ ] Probada en TestFlight con el build de release, en el iOS mínimo y en el último.
+- [ ] Manifiesto de privacidad (`PrivacyInfo.xcprivacy`) de la app y de los SDK, con las APIs de motivo obligatorio declaradas.
+- [ ] Etiquetas de privacidad (App Privacy) en App Store Connect coherentes con lo que hace la app.
+- [ ] App Tracking Transparency si se rastrea entre apps.
+- [ ] Si hay login con Google, Facebook u otros, también "Iniciar sesión con Apple" (salvo las excepciones de la guía 4.8).
+- [ ] Cumplimiento de exportación: `ITSAppUsesNonExemptEncryption` en `Info.plist`.
+- [ ] Textos de los permisos (`NS...UsageDescription`) claros y en cada idioma.
+- [ ] Capturas en los tamaños obligatorios, notas para el revisor con cuenta de prueba e instrucciones.
+- [ ] Compras dentro de la app con StoreKit y botón "Restaurar compras" si hay contenido no consumible o suscripciones.
+
+## 8. Después de publicar
+
+- [ ] Etiqueta de la versión en Git (`git tag v1.2.3`) y la rama de release integrada.
+- [ ] Crashes y ANR vigilados las primeras 24-48 h antes de ampliar el lanzamiento progresivo.
+- [ ] Reseñas nuevas leídas y respondidas.
+- [ ] Problemas encontrados apuntados para la siguiente versión (y en MobiAI Brain si son lecciones que reutilizar).
+</script>
+<script>
+(function () {
+  'use strict';
+  var md = document.getElementById('guide-md').textContent.replace(/^\n/, '');
+  var guideKey = 'guia:' + document.title;
+  var content = document.getElementById('content');
+
+  // ---- Markdown mínimo: títulos, citas, párrafos, listas de tareas con contenido anidado, código.
+  function esc(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  function inline(s) {
+    var parts = s.split(/(`[^`]+`)/);
+    return parts.map(function (p) {
+      if (/^`[^`]+`$/.test(p)) return '<code>' + esc(p.slice(1, -1)) + '</code>';
+      return esc(p)
+        .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+        .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
+        .replace(/\[([^\]]+)\]\(((?!javascript:)[^)\s:]+)\)/g, '<a href="$2">$1</a>');
+    }).join('');
+  }
+  // Bloques genéricos (contenido de una tarea o texto suelto): párrafos, listas simples y código.
+  function blocks(lines) {
+    var out = [], i = 0;
+    while (i < lines.length) {
+      var l = lines[i];
+      if (!l.trim()) { i++; continue; }
+      if (/^\s*```/.test(l)) {
+        var code = []; i++;
+        while (i < lines.length && !/^\s*```/.test(lines[i])) { code.push(lines[i].replace(/^\s{0,2}/, '')); i++; }
+        i++;
+        out.push('<pre><code>' + esc(code.join('\n')) + '</code></pre>');
+      } else if (/^\s*- /.test(l)) {
+        var items = [];
+        while (i < lines.length && /^\s*- /.test(lines[i])) { items.push('<li>' + inline(lines[i].replace(/^\s*- /, '')) + '</li>'); i++; }
+        out.push('<ul>' + items.join('') + '</ul>');
+      } else {
+        var para = [];
+        while (i < lines.length && lines[i].trim() && !/^\s*(- |```)/.test(lines[i])) { para.push(lines[i].trim()); i++; }
+        out.push('<p>' + inline(para.join(' ')) + '</p>');
+      }
+    }
+    return out.join('');
+  }
+  // Id estable de cada tarea: hash de su texto (sobrevive a reordenar o añadir tareas).
+  function hash(s) { var h = 5381; for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return h.toString(36); }
+
+  var lines = md.split(/\r?\n/), html = [], items = [], section = null, i = 0, inList = false;
+  function closeList() { if (inList) { html.push('</ul>'); inList = false; } }
+  while (i < lines.length) {
+    var l = lines[i];
+    var task = /^- \[[ xX]\] (.*)$/.exec(l);
+    if (task) {
+      var body = [];
+      i++;
+      while (i < lines.length && (lines[i].trim() === '' || /^\s{2,}/.test(lines[i]))) { body.push(lines[i]); i++; }
+      while (body.length && !body[body.length - 1].trim()) body.pop();
+      var id = hash(task[1]);
+      var raw = [l.replace(/^- \[[ xX]\] /, '')].concat(body);
+      items.push({ id: id, section: section, raw: raw });
+      if (!inList) { html.push('<ul class="checklist">'); inList = true; }
+      html.push('<li data-id="' + id + '"><input type="checkbox" id="t-' + id + '"><div class="body"><label for="t-' + id + '">' +
+        inline(task[1]) + '</label>' + blocks(body.map(function (b) { return b.replace(/^ {2}/, ''); })) + '</div></li>');
+      continue;
+    }
+    closeList();
+    var h = /^(#{1,3}) (.*)$/.exec(l);
+    if (h) {
+      if (h[1] === '##') { section = hash(h[2]); html.push('<h2 data-section="' + section + '">' + inline(h[2]) + '<span class="count"></span></h2>'); }
+      else html.push('<h' + h[1].length + '>' + inline(h[2]) + '</h' + h[1].length + '>');
+      i++; continue;
+    }
+    if (/^> ?/.test(l)) {
+      var quote = [];
+      while (i < lines.length && /^> ?/.test(lines[i])) { quote.push(lines[i].replace(/^> ?/, '')); i++; }
+      html.push('<blockquote>' + blocks(quote) + '</blockquote>');
+      continue;
+    }
+    var chunk = [];
+    while (i < lines.length && !/^(- \[[ xX]\] |#{1,3} |> ?)/.test(lines[i])) { chunk.push(lines[i]); i++; }
+    html.push(blocks(chunk));
+  }
+  closeList();
+  content.innerHTML = html.join('');
+
+  // ---- Estado: un registro por proyecto + versión, en localStorage.
+  var projectEl = document.getElementById('project'), versionEl = document.getElementById('version');
+  var savedEl = document.getElementById('saved'), hideEl = document.getElementById('hideDone');
+  function load() { try { return JSON.parse(localStorage.getItem(guideKey)) || { last: '', lists: {} }; } catch (e) { return { last: '', lists: {} }; } }
+  var store = load();
+  function currentKey() { return (projectEl.value.trim() || 'Sin proyecto') + ' · ' + (versionEl.value.trim() || 'sin versión'); }
+  function persist() { localStorage.setItem(guideKey, JSON.stringify(store)); }
+
+  function refreshSaved() {
+    var keys = Object.keys(store.lists).sort(function (a, b) { return (store.lists[b].updated || 0) - (store.lists[a].updated || 0); });
+    var cur = currentKey();
+    savedEl.innerHTML = '<option value="">—</option>' + keys.map(function (k) {
+      var done = Object.keys(store.lists[k].done || {}).filter(function (id) { return items.some(function (it) { return it.id === id; }); }).length;
+      return '<option value="' + esc(k) + '"' + (k === cur ? ' selected' : '') + '>' + esc(k) + ' (' + done + '/' + items.length + ')</option>';
+    }).join('');
+  }
+
+  function render() {
+    var list = store.lists[currentKey()] || { done: {} };
+    var doneCount = 0, bySection = {};
+    items.forEach(function (it) {
+      var li = content.querySelector('li[data-id="' + it.id + '"]');
+      var done = !!list.done[it.id];
+      li.querySelector('input').checked = done;
+      li.classList.toggle('done', done);
+      if (done) doneCount++;
+      var s = bySection[it.section] || (bySection[it.section] = { done: 0, total: 0 });
+      s.total++; if (done) s.done++;
+    });
+    Array.prototype.forEach.call(content.querySelectorAll('h2[data-section]'), function (h2) {
+      var s = bySection[h2.getAttribute('data-section')];
+      h2.querySelector('.count').textContent = s ? s.done + '/' + s.total : '';
+      h2.classList.toggle('complete', !!s && s.done === s.total);
+    });
+    document.getElementById('fill').style.width = (items.length ? 100 * doneCount / items.length : 0) + '%';
+    document.getElementById('total').textContent = doneCount + ' de ' + items.length + ' hechas';
+    var note = list.updated ? 'Guardado ' + new Date(list.updated).toLocaleString() : 'Se guarda en este navegador';
+    document.getElementById('savedNote').textContent = note;
+    refreshSaved();
+  }
+
+  content.addEventListener('change', function (e) {
+    if (e.target.type !== 'checkbox') return;
+    var id = e.target.closest('li').getAttribute('data-id');
+    var key = currentKey();
+    var list = store.lists[key] || (store.lists[key] = { done: {} });
+    if (e.target.checked) list.done[id] = true; else delete list.done[id];
+    list.updated = Date.now();
+    store.last = key;
+    persist();
+    render();
+  });
+
+  function selectKey(key) {
+    var parts = key.split(' · ');
+    projectEl.value = parts[0] === 'Sin proyecto' ? '' : parts[0];
+    versionEl.value = parts[1] === 'sin versión' ? '' : (parts[1] || '');
+    store.last = key; persist(); render();
+  }
+  savedEl.addEventListener('change', function () { if (savedEl.value) selectKey(savedEl.value); });
+  [projectEl, versionEl].forEach(function (el) { el.addEventListener('input', function () { store.last = currentKey(); persist(); render(); }); });
+
+  hideEl.checked = localStorage.getItem(guideKey + ':hide') === '1';
+  document.body.classList.toggle('hide-done', hideEl.checked);
+  hideEl.addEventListener('change', function () {
+    document.body.classList.toggle('hide-done', hideEl.checked);
+    localStorage.setItem(guideKey + ':hide', hideEl.checked ? '1' : '0');
+  });
+
+  document.getElementById('reset').addEventListener('click', function () {
+    var key = currentKey();
+    if (!store.lists[key]) return;
+    delete store.lists[key];
+    persist(); render();
+  });
+
+  document.getElementById('export').addEventListener('click', function () {
+    var list = store.lists[currentKey()] || { done: {} };
+    var out = [], ls = md.split(/\r?\n/), k = 0;
+    while (k < ls.length) {
+      var m = /^- \[[ xX]\] (.*)$/.exec(ls[k]);
+      if (m) out.push('- [' + (list.done[hash(m[1])] ? 'x' : ' ') + '] ' + m[1]);
+      else out.push(ls[k]);
+      k++;
+    }
+    var header = '<!-- ' + currentKey() + ' -->\n';
+    var text = header + out.join('\n');
+    var btn = this;
+    function done(ok) { btn.textContent = ok ? 'Copiado' : 'No se pudo copiar'; setTimeout(function () { btn.textContent = 'Copiar como Markdown'; }, 1500); }
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(function () { done(true); }, function () { fallback(); });
+    else fallback();
+    function fallback() {
+      var ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
+      var ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta); done(ok);
+    }
+  });
+
+  if (store.last) selectKey(store.last); else render();
+})();
+</script>
+</body>
+</html>

@@ -2,6 +2,8 @@
 
 Lista de cosas que repasar antes de subir una versión a Google Play o al App Store. Sirve para la primera publicación y para cada actualización: marca lo que aplique y salta lo que no.
 
+**Para ir marcando lo hecho**, abre [antes-de-publicar-una-app.html](antes-de-publicar-una-app.html) en el navegador: guarda el progreso por proyecto y versión.
+
 > Los requisitos de las tiendas cambian cada año (nivel de API, privacidad, políticas). Antes de una publicación importante, confirma los vigentes en la documentación oficial de [Google Play](https://support.google.com/googleplay/android-developer/answer/11926878) y de [App Store Review](https://developer.apple.com/app-store/review/guidelines/). Para revisar las políticas de Play sobre el código, el plugin `android-play` tiene la skill `play-policy-insights`.
 
 ## 1. Código y calidad
