@@ -25,13 +25,6 @@ Lista de cosas que repasar antes de subir una versión a Google Play o al App St
   ```
 
   Con `runCatching`, usa un helper que relance la cancelación (o `ensureActive()` en el `onFailure`). Búsqueda rápida: `git grep -n -E "catch \(e: (Exception|Throwable)\)|runCatching"`.
-- [ ] **No hay contraseñas ni secretos hardcodeados**: ni contraseñas de prueba, ni claves de API, ni tokens, ni la contraseña del keystore en `build.gradle(.kts)`. Búscalos antes de publicar:
-
-  ```bash
-  git grep -n -i -E "password|passwd|contraseña|secret|api[_-]?key|token|Bearer " -- ':!*.md'
-  ```
-
-  Los secretos van en `local.properties`, variables de entorno o el gestor de secretos del CI, nunca en el repositorio (tampoco keystores ni `google-services.json` cuando no deba ser público).
 - [ ] **La URL del backend es la de release**: comprueba la `BASE_URL` del build type `release` (`buildConfigField`, flavors o `gradle.properties`) y míralo en el APK/AAB de release, no en el de debug. Ningún `localhost`, `10.0.2.2`, IP local, `staging` ni `dev`.
 - [ ] El backend de producción está desplegado y migrado antes que la app.
 - [ ] **Migraciones revisadas**: si cambió el esquema de la base de datos (Room, Core Data) hay migración para cada salto de versión, `exportSchema = true` con los esquemas versionados en Git, y un test de migración (`MigrationTestHelper`) desde la versión publicada anterior, no solo instalación limpia.
@@ -74,25 +67,52 @@ Lista de cosas que repasar antes de subir una versión a Google Play o al App St
 - [ ] Edge-to-edge: nada queda bajo la barra de estado, la de navegación o el teclado.
 - [ ] Accesibilidad: TalkBack recorre las pantallas principales, los botones tienen descripción, contraste suficiente y áreas táctiles de 48 dp.
 - [ ] Rendimiento: arranque en frío razonable, sin ANR ni tirones en listas (revisa Android Vitals de la versión anterior).
+- [ ] **Sin memory leaks**: con LeakCanary (`debugImplementation`) recorre los flujos principales, entra y sal de cada pantalla, rota y manda la app a segundo plano; no debe quedar ningún aviso de leak. Revisa sobre todo: `Context`/`Activity`/`View` guardados en singletons, objetos estáticos o el `ViewModel`; listeners, callbacks, receivers y observers que no se quitan; corrutinas en `GlobalScope` o en scopes propios sin cancelar (usa `viewModelScope` / `lifecycleScope`); bindings de Fragment sin poner a `null` en `onDestroyView`; y Flows recogidos con `collectAsStateWithLifecycle` / `repeatOnLifecycle`. Para confirmarlo, el Memory Profiler de Android Studio (volcado de heap tras forzar el GC) no debe mostrar Activities destruidas retenidas.
 
-## 4. Seguridad y privacidad
+## 4. Seguridad
 
+Todo lo de seguridad junto. En Android, las skills `android-intent-security` y `android-permissions-security` ayudan a revisarlo en el código.
+
+- [ ] **No hay contraseñas ni secretos hardcodeados**: ni contraseñas de prueba, ni claves de API, ni tokens, ni la contraseña del keystore en `build.gradle(.kts)`. Búscalos antes de publicar:
+
+  ```bash
+  git grep -n -i -E "password|passwd|contraseña|secret|api[_-]?key|token|Bearer " -- ':!*.md'
+  ```
+
+  Los secretos van en `local.properties`, variables de entorno o el gestor de secretos del CI, nunca en el repositorio (tampoco keystores ni `google-services.json` cuando no deba ser público).
 - [ ] Todo el tráfico va por HTTPS; `network_security_config` sin excepciones de depuración en release.
+- [ ] Sin tráfico en claro: `android:usesCleartextTraffic="false"` (o sin `cleartextTrafficPermitted`) en release; el `network_security_config` de debug (proxies, certificados de usuario) solo en el source set `debug`.
+- [ ] Certificate pinning (OkHttp `CertificatePinner` o `network_security_config`) si la app maneja datos sensibles (pagos, salud), con un pin de respaldo para poder rotar el certificado.
 - [ ] Tokens y datos sensibles cifrados (Keystore, DataStore cifrado); nada sensible en logs ni en copias de seguridad (`allowBackup` / `dataExtractionRules`).
+- [ ] Nunca se guarda la contraseña del usuario en el dispositivo: solo tokens, con caducidad; el refresh token está protegido y el logout lo invalida también en el servidor.
+- [ ] Login con Credential Manager o biometría (`BiometricPrompt`) si aplica; las acciones sensibles piden volver a autenticarse.
+- [ ] Logs: en release no se registran tokens, contraseñas, emails ni respuestas completas de la API (Timber o el `HttpLoggingInterceptor` solo en debug).
+- [ ] El build de release no es depurable (`isDebuggable = false`) y no incluye herramientas de depuración (Chucker, LeakCanary, Flipper solo en `debugImplementation`).
 - [ ] Componentes exportados (`exported="true"`) revisados: solo los necesarios, con permisos o validación de los intents.
+- [ ] Intents y deep links: se validan los parámetros que llegan de fuera, no se reenvían intents recibidos sin comprobarlos (intent redirection) y los `PendingIntent` usan `FLAG_IMMUTABLE` salvo que necesiten ser mutables.
+- [ ] Archivos: se comparten con `FileProvider` (nunca `file://`); los datos sensibles en almacenamiento interno, no en el externo ni en la caché compartida.
 - [ ] WebViews: sin JavaScript ni acceso a archivos si no hacen falta.
+- [ ] Permisos: solo los necesarios, ninguno heredado de librerías sin revisar (mira el `AndroidManifest` fusionado del build de release).
+- [ ] Pantallas con datos sensibles (pagos, códigos, datos médicos) con `FLAG_SECURE` para que no salgan en capturas ni en la vista de apps recientes, si aplica.
+- [ ] Backend: la seguridad no depende de la app. Las reglas de acceso están activas y probadas (RLS de Supabase en todas las tablas, reglas de Firebase, autorización en la API) y el servidor valida todo lo que recibe; la clave pública de la app no da acceso a datos de otros usuarios.
+- [ ] Claves de API restringidas en su consola (Google Maps, Firebase: por paquete y huella SHA-1 de la firma de Play) y ninguna clave de servidor (`service_role`, claves secretas) dentro de la app.
+- [ ] Dependencias actualizadas y sin vulnerabilidades conocidas ni avisos en Play Console (SDK Index); sin librerías abandonadas en partes sensibles.
+- [ ] Play Integrity API (o App Check de Firebase) si hay que proteger el backend de apps modificadas o bots.
+
+## 5. Privacidad
+
 - [ ] Política de privacidad publicada en una URL pública y enlazada en la app y en la ficha.
 - [ ] Si la app permite crear cuenta, también permite **eliminarla** desde la app y desde una web (lo exigen Google Play y Apple).
 - [ ] Analítica y publicidad: consentimiento (RGPD/CMP) antes de recoger datos cuando aplique.
 
-## 5. Monitorización
+## 6. Monitorización
 
 - [ ] Crashlytics (u otra herramienta) activado en release y probado con un crash de prueba.
 - [ ] Analítica de los eventos clave de la versión comprobada.
 - [ ] Se sabe dónde mirar después de publicar: Android Vitals, Crashlytics, reseñas.
 - [ ] Si hay forzado de actualización o configuración remota (Remote Config, In-App Updates), está probado.
 
-## 6. Google Play Console
+## 7. Google Play Console
 
 - [ ] **Data safety** (Seguridad de los datos) actualizado con lo que recogen la app **y sus SDK**.
 - [ ] Declaraciones al día: ID de publicidad, permisos sensibles (ubicación en segundo plano, fotos y vídeos, SMS, accesibilidad, alarmas exactas, tipos de servicio en primer plano), acceso a todos los archivos.
@@ -104,7 +124,7 @@ Lista de cosas que repasar antes de subir una versión a Google Play o al App St
 - [ ] Publicación por fases: pista interna → cerrada → producción con **lanzamiento progresivo** (por ejemplo, 10 % → 50 % → 100 %) vigilando crashes.
 - [ ] Países, precio y compras dentro de la app (productos y suscripciones activos, probados con cuentas de prueba de licencia).
 
-## 7. App Store (iOS), si también se publica
+## 8. App Store (iOS), si también se publica
 
 - [ ] Número de build incrementado y versión (`CFBundleShortVersionString`) actualizada.
 - [ ] Probada en TestFlight con el build de release, en el iOS mínimo y en el último.
@@ -117,7 +137,7 @@ Lista de cosas que repasar antes de subir una versión a Google Play o al App St
 - [ ] Capturas en los tamaños obligatorios, notas para el revisor con cuenta de prueba e instrucciones.
 - [ ] Compras dentro de la app con StoreKit y botón "Restaurar compras" si hay contenido no consumible o suscripciones.
 
-## 8. Después de publicar
+## 9. Después de publicar
 
 - [ ] Etiqueta de la versión en Git (`git tag v1.2.3`) y la rama de release integrada.
 - [ ] Crashes y ANR vigilados las primeras 24-48 h antes de ampliar el lanzamiento progresivo.
