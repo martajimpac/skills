@@ -109,15 +109,25 @@ class FailingProductRepositoryStub(private val exception: Throwable) : ProductRe
 }
 ```
 
-### Fake clock
+### Fake system clock
+
+`Clock` (interface, `core/domain/util`) and `SystemClock` (app implementation,
+`core/data/util`) live in `main`; see "Time: Clock in core" in the skill. Unit tests use:
 
 ```kotlin
-class FakeClock(private var now: Instant = Instant.parse("2026-04-03T10:00:00Z")) : Clock {
-    fun advanceBy(seconds: Long) {
-        now = now.plusSeconds(seconds)
+// src/test/.../core/fakes/FakeSystemClock.kt
+class FakeSystemClock(
+    private var currentTime: Instant = Instant.parse("2026-04-03T10:00:00Z"),
+) : Clock {
+    fun setTime(time: Instant) {
+        currentTime = time
     }
 
-    override fun now(): Instant = now
+    fun advanceTime(seconds: Long) {
+        currentTime = currentTime.plusSeconds(seconds)
+    }
+
+    override fun now(): Instant = currentTime
 }
 ```
 
@@ -205,7 +215,7 @@ fun `given zero quantity when invoke then no repository is called`() = runTest {
 ```kotlin
 @Test
 fun `given active promotion when time passes its end then discount disappears`() = runTest {
-    val clock = FakeClock()
+    val clock = FakeSystemClock()
     val promotion = promotion {
         withStartTime(clock.now().minusSeconds(10))
         withEndTime(clock.now().plusSeconds(5))
@@ -214,7 +224,7 @@ fun `given active promotion when time passes its end then discount disappears`()
     val summary = useCase()
 
     assertEquals(10.0, summary.first().discountTotal)
-    clock.advanceBy(6)
+    clock.advanceTime(6)
     assertEquals(0.0, summary.first().discountTotal)
 }
 ```
@@ -233,7 +243,7 @@ class ProductListViewModelTest {
         products: ProductRepository = FakeProductRepository(),
         settings: FakeSettingsRepository = FakeSettingsRepository(),
     ) = ProductListViewModel(
-        getProductsUseCase = GetProductsUseCase(products, settings, FakeClock()),
+        getProductsUseCase = GetProductsUseCase(products, settings, FakeSystemClock()),
         settingsRepository = settings,
     )
 

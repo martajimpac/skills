@@ -235,6 +235,7 @@ fun givenLoadingState_whenRendered_thenShowsProgress() { ... }
 
 - **Test doubles** (unit tests only): in-memory fakes of repository interfaces by default; stubs for single edge cases; mocks only when the interaction is the behavior.
 - **Coroutines**: `MainDispatcherRule` + `runTest(mainDispatcherRule.scheduler)`; never `Thread.sleep`.
+- **Time**: a `Clock` interface in `core` (create it if missing); the app binds `SystemClock` to it and unit tests use `FakeSystemClock` from `core/fakes` with a fixed `Instant`. Never `Instant.now()` in production code or tests.
 - **UI**: test the stateless `XxxContent`; read texts from string resources and values from fixtures; use test tags only for nodes without unique semantics.
 
 **Run tests**:

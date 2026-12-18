@@ -93,7 +93,7 @@ Tests must never call the real API or assert on content the backend can change.
   modules that point Retrofit to MockWebServer and the database to in-memory Room.
   Never bind fake repositories: fakes are only for unit tests (rule 10).
 - **Time:** inject a `Clock` and use a fake with a fixed `Instant`. Never assert against
-  `Instant.now()` or `System.currentTimeMillis()`.
+  `Instant.now()` or `System.currentTimeMillis()`. See [Time: Clock in core](#time-clock-in-core).
 - **Backend content in assertions:** the expected value always comes from the fixture
   the test supplied (`product.name`, `CONFIG.rules.first().text`,
   `state.passwordErrors`), never from a literal copied from a real response. If the
@@ -144,6 +144,59 @@ See [references/unit-and-viewmodel-tests.md](references/unit-and-viewmodel-tests
 - Do not mock types you own just to return data: a fake is shorter and reusable.
 - Do not mock data classes, DTOs or the class under test.
 - Integration and flow tests use neither mocks nor fakes; if you need one, it is a unit test.
+
+## Time: Clock in core
+
+Code that reads the current time always gets it from a `Clock` created in `core`. If the
+project does not have it, create these three files before writing the test; never call
+`Instant.now()`, `System.currentTimeMillis()` or `LocalDate.now()` in production code.
+
+| File | Source set | Role |
+|------|------------|------|
+| `core/domain/util/Clock.kt` | `main` | Interface used by use cases, repositories and ViewModels. |
+| `core/data/util/SystemClock.kt` | `main` | Real implementation, bound to `Clock` in the app's DI module. |
+| `core/fakes/FakeSystemClock.kt` | `test` | Fake for unit tests, starts at a fixed `Instant`. |
+
+```kotlin
+// main: core/domain/util/Clock.kt
+interface Clock {
+    fun now(): Instant
+}
+
+// main: core/data/util/SystemClock.kt
+class SystemClock @Inject constructor() : Clock {
+    override fun now(): Instant = Instant.now()
+}
+
+// main: di/DataModule.kt (Hilt)
+@Provides
+@Singleton
+fun provideClock(systemClock: SystemClock): Clock {
+    return systemClock
+}
+
+// test: core/fakes/FakeSystemClock.kt
+class FakeSystemClock(
+    private var currentTime: Instant = Instant.parse("2026-04-03T10:00:00Z"),
+) : Clock {
+    fun setTime(time: Instant) {
+        currentTime = time
+    }
+
+    fun advanceTime(seconds: Long) {
+        currentTime = currentTime.plusSeconds(seconds)
+    }
+
+    override fun now(): Instant = currentTime
+}
+```
+
+- The app always gets `SystemClock` through `Clock`; classes depend on the interface, never
+  on `SystemClock`.
+- Unit tests always pass a `FakeSystemClock`; never a `SystemClock` or a mocked `Clock`.
+- `FakeSystemClock` starts at a fixed `Instant`, never at `Instant.now()`.
+- Adapt the package to the project's `core` module or package, and the binding to its DI
+  framework (Koin: `single<Clock> { SystemClock() }`).
 
 ## Coroutines and Flows
 
@@ -267,6 +320,7 @@ Before considering a test done:
 
 - [ ] It is the simplest test type that proves the behavior, in the right source set.
 - [ ] It does not depend on the network, real time, locale, order or another test.
+- [ ] Time comes from the `Clock` in core: `SystemClock` in the app, `FakeSystemClock` in unit tests.
 - [ ] Remote data comes from fakes, fixtures or MockWebServer — never the real API.
 - [ ] It does not test an API endpoint, Retrofit, OkHttp or the serialization library.
 - [ ] Expected values come from the fixture or from string resources, not copied literals.

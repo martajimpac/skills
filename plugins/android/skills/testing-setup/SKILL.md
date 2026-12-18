@@ -101,6 +101,14 @@ on Android framework classes, or entities that are not part of the codebase:
 - If not possible to use a fake (example: no access to the class or
   interface), mock the dependencies.
 
+- Always create the time abstraction in `core`, even before any test needs it:
+  a `Clock` interface (`core/domain/util/Clock.kt`), a `SystemClock`
+  implementation bound to `Clock` in the app's DI module
+  (`core/data/util/SystemClock.kt`) and a `FakeSystemClock` in the test source
+  set (`core/fakes/FakeSystemClock.kt`). Replace direct calls to
+  `Instant.now()` or `System.currentTimeMillis()` with an injected `Clock`.
+  See "Time: Clock in core" in `mobiai-android-testing`.
+
 ### **Refactor for UI tests**
 
 If you need to fake components to make testing easier and faster and more
