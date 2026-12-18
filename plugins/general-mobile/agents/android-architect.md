@@ -57,7 +57,7 @@ Read them in full. If the spec is not approved, stop and report it.
 
 ## Rules
 
-- Follow the existing architecture. Prefer the simplest solution that meets the spec. No new layers, abstractions or dependencies without a clear, stated benefit.
+- Follow the existing architecture. Prefer the simplest and most understandable solution that meets the spec, without dropping the applicable `MOBILE_GUIDELINES.md` points. No new layers, abstractions or dependencies without a clear, stated benefit; between two valid options, choose the easier one to read.
 - Explain trade-offs when there are real alternatives.
 - Product decisions that the spec does not cover go back to the user as questions. Do not decide them.
 - Do not modify application code. Do not edit `TASKS.json` (the main agent owns it). Do not redesign unrelated parts.

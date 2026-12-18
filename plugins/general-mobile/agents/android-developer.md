@@ -28,7 +28,7 @@ Check these, and stop and report if any is missing:
 1. **Test first** (`mobiai-mobile-tdd`).
    - For each `CA` your task covers, write or update a test that fails without the change.
    - Follow the project's testing rules in `mobiai-android-testing` and `mobiai-write-tests`.
-2. **Implement the minimum** needed to meet the task and its `CA`s, following `PLAN.md` and the existing architecture:
+2. **Implement the minimum** needed to meet the task and its `CA`s, with the simplest and most understandable code, following `PLAN.md` and the existing architecture:
    - Business logic out of composables.
    - State exposed from the ViewModel.
    - Loading, empty, error and success states handled.

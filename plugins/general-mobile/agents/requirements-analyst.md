@@ -41,7 +41,7 @@ Read all three in full before starting. If any is missing, stop and report it.
    - Permissions, performance, background work, privacy, languages and formats.
 
    These points do not widen the scope by themselves.
-6. **Open questions.** Anything the user must decide goes in *Decisiones pendientes*, marked `PENDIENTE`, as a short, concrete question with proposed options.
+6. **Open questions.** Ask many questions rather than assuming: flows, business rules, edge cases, errors and every applicable `MOBILE_GUIDELINES.md` point. Anything the user must decide goes in *Decisiones pendientes*, marked `PENDIENTE`, as a short, concrete question with proposed options.
 
 ## Rules
 
@@ -54,7 +54,7 @@ Read all three in full before starting. If any is missing, stop and report it.
 ## Output
 
 1. Draft `SPEC.md` content, or the changes to the existing one.
-2. Questions for the user, few and prioritized, with options.
+2. Questions for the user: as many as needed, grouped by topic and prioritized, each with proposed options.
 3. Edge cases and mobile scenarios considered, and the ones discarded with the reason.
 4. Risks and dependencies.
 5. Requirement → acceptance criteria traceability (`RF-01: CA-01, CA-02`…).

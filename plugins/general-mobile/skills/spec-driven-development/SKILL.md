@@ -93,6 +93,10 @@ If the rules, Brain or a mandatory skill are not accessible, stop the affected w
 
 `SPEC.md` and `PLAN.md` live next to `TASKS.json`. After presenting the spec or the plan, **stop and wait** for the user.
 
+**Ask many questions in the spec**: during the specification, ask the user as many questions as needed (grouped by topic, with proposed options) about flows, business rules, edge cases, errors and the mobile points of `MOBILE_GUIDELINES.md`, instead of assuming. Do not present the spec for approval while important questions remain open.
+
+**Simple solutions**: the plan and the code must be the simplest and most understandable solution that meets the spec, without leaving out the applicable `MOBILE_GUIDELINES.md` points (lifecycle, offline, states, accessibility…). No layers, abstractions, patterns or dependencies that the feature does not need; if two options work, choose the one that is easier to read.
+
 **Approvals**: only the user gives them, explicitly; never inferred from silence, a finished document or an unrelated message. The three gates are independent. Never set an `approvals` field or a document's `Estado` for the user. Once implementation is authorized, do not ask again for what it covers.
 
 **Delegating**: give the agent the paths of `SPEC.md`, `PLAN.md`, `TASKS.json`, `references/GENERIC_RULES.md`, `references/MOBILE_GUIDELINES.md` and its template; the exact scope (task ids); the applicable skills; and, for the developer, that implementation is authorized. If an agent is unavailable, do its work following `.claude/agents/<agent>.md` (or `.cursor/agents/`). Verify delegated results before accepting them; do not parallelize beyond the approved scope.

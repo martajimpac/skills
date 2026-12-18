@@ -6,7 +6,7 @@ Apply these with the repository's `AGENTS.md` and scoped instructions. Project c
 
 - Read the relevant code, instructions and feature documents first; trace callers and dependencies when needed.
 - Separate verified facts, proposed decisions and open questions. Never invent requirements, files, APIs, versions, results or capabilities.
-- Resolve routine details from the code and docs. Ask only when missing information affects behavior, acceptance criteria, scope or an irreversible decision.
+- Resolve routine technical details from the code and docs. In the specification, ask the user many questions about behavior instead of assuming; later, ask when missing information affects behavior, acceptance criteria, scope or an irreversible decision.
 - If a required reference is missing, report it; never pretend to have read it.
 
 ## Keep scope clear
@@ -18,7 +18,7 @@ Apply these with the repository's `AGENTS.md` and scoped instructions. Project c
 ## Write maintainable code
 
 - Follow the repository's architecture, naming, formatting and patterns where they apply.
-- Prefer the simplest solution; avoid speculative abstractions, configuration and premature optimization.
+- Prefer the simplest and most understandable solution that still covers the applicable `MOBILE_GUIDELINES.md` points; avoid speculative abstractions, configuration and premature optimization. Code should be easy to read for someone new to it.
 - Keep responsibilities clear and functions focused; reuse code only when its behavior fits.
 - Never hide errors (empty catches, fake success, fallbacks that break the specified behavior).
 - Comment intent and non-obvious decisions, not what the code already says.

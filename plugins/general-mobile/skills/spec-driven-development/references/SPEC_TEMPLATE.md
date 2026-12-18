@@ -7,7 +7,8 @@
 - Lee las instrucciones del proyecto y MOBILE_GUIDELINES.md. Inspecciona el
   repositorio para comprobar el comportamiento actual. Si falta la guía, pide su ubicación.
 - Completa esta spec con la persona: investiga lo comprobable y consulta las
-  decisiones pendientes. Haz pocas preguntas por vez y actualiza las respuestas.
+  decisiones pendientes. Haz muchas preguntas, agrupadas por tema y con
+  opciones propuestas, en vez de suponer, y actualiza las respuestas.
 - No inventes requisitos ni exclusiones. Distingue propuestas de decisiones
   confirmadas y marca como PENDIENTE lo que aún no esté resuelto.
 - Aplica las consideraciones mobile relevantes sin ampliar el alcance automáticamente.
