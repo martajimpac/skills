@@ -48,6 +48,7 @@ Apply these with the repository's `AGENTS.md` and scoped instructions. Project c
 
 - Keep requirements, technical decisions, task status and implemented behavior consistent.
 - Never rewrite requirements or acceptance criteria to fit a flawed implementation; agree changes with the user.
+- Never modify the project's `README.md` unless the user explicitly asks; propose the text instead.
 - Mark work complete only when its implementation and validation are done; record partial progress and pending checks.
 
 ## Communicate clearly

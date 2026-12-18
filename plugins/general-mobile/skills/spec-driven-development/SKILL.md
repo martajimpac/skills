@@ -97,6 +97,8 @@ If the rules, Brain or a mandatory skill are not accessible, stop the affected w
 
 **Delegating**: give the agent the paths of `SPEC.md`, `PLAN.md`, `TASKS.json`, `references/GENERIC_RULES.md`, `references/MOBILE_GUIDELINES.md` and its template; the exact scope (task ids); the applicable skills; and, for the developer, that implementation is authorized. If an agent is unavailable, do its work following `.claude/agents/<agent>.md` (or `.cursor/agents/`). Verify delegated results before accepting them; do not parallelize beyond the approved scope.
 
+**README**: never modify the project's `README.md` (in any stage, also in the lightweight workflow) until the user explicitly asks for it. If a change should be documented there, propose the text and wait.
+
 **Scope changes**: if new information changes approved requirements or criteria, stop the affected work, explain the impact, agree the new behavior, update and re-approve `SPEC.md` and then `PLAN.md`, and update `tasks[]`. Routine technical details can be resolved from the code without new approval. Never silently expand scope or rewrite requirements to fit the implementation.
 
 ## 6. Completion
