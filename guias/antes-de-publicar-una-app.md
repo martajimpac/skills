@@ -35,6 +35,13 @@ Lista de cosas que repasar antes de subir una versión a Google Play o al App St
 - [ ] `versionCode` incrementado y `versionName` actualizado.
 - [ ] `targetSdk` al nivel que exige Google Play este año y `compileSdk` al día.
 - [ ] R8 activado (`isMinifyEnabled = true`, `isShrinkResources = true`) y la app probada **en release**: las reglas de ProGuard que faltan solo fallan ahí (serialización, Retrofit, reflexión).
+- [ ] **R8 activado y la carpeta de los DTO excluida**: con `isMinifyEnabled = true`, `proguard-rules.pro` tiene una regla `-keep` para el paquete de los DTO (las clases que se convierten a JSON y desde JSON) y de las entidades que se serializan, para que R8 no les cambie el nombre ni les quite campos. Si falta, la app de release recibe objetos vacíos o falla al leer la API aunque en debug funcione. Por ejemplo:
+
+  ```
+  -keep class com.ejemplo.app.data.remote.dto.** { *; }
+  ```
+
+  Con Gson o Moshi por reflexión es imprescindible; con kotlinx.serialization o Moshi con codegen, revisa también las reglas que piden. Compruébalo con una llamada real a la API en el build de release.
 - [ ] El archivo `mapping.txt` se sube a Play Console (y a Crashlytics) para desofuscar los crashes.
 - [ ] Bibliotecas nativas compatibles con páginas de memoria de 16 KB (obligatorio en Play para apps que apuntan a Android 15 o superior).
 - [ ] Se genera un **AAB** (`gradlew bundleRelease`), no un APK.
