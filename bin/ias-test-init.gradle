@@ -1,0 +1,85 @@
+// Init script de `ias test`: registra en el proyecto raíz la tarea `iasTests`, que agrupa
+// las tareas de test de todos los módulos sin tener que conocer sus nombres (flavors, KMP,
+// módulos JVM). Lo carga bin/ias-test.ps1 con `gradlew -I`; no modifica el proyecto.
+//
+// Propiedades (-P):
+//   iasMode     unit (por defecto): tests JVM (Android test<Variant>UnitTest, test, jvmTest,
+//               desktopTest, testAndroidHostTest...); android: connected<Variant>AndroidTest.
+//   iasVariant  build type de Android (por defecto debug).
+//   iasFlavor   solo los variants de ese flavor.
+//   iasModules  módulos separados por comas (app,shared o :app,:shared).
+//   iasTests    filtro de clases o métodos (includeTestsMatching), solo en modo unit.
+//   iasRerun    true: ejecuta los tests aunque estén al día o en la caché de build.
+//   iasForks    JVMs de test en paralelo por módulo (por defecto, la mitad de los núcleos, máx. 4).
+// Compatible con el configuration cache: no deja closures del script en las tareas.
+
+import org.gradle.api.specs.Specs
+import org.gradle.api.tasks.testing.Test
+
+def props = gradle.startParameter.projectProperties
+def mode = (props.iasMode ?: 'unit').toLowerCase()
+def variant = (props.iasVariant ?: 'debug').toLowerCase()
+def flavor = props.iasFlavor ? props.iasFlavor.toLowerCase() : null
+def modules = (props.iasModules ?: '').split(',').collect { it.trim() }.findAll { it }
+def testFilter = props.iasTests
+def rerun = props.iasRerun == 'true'
+def cores = Runtime.runtime.availableProcessors()
+def forks = props.iasForks ? (props.iasForks as int) : Math.max(1, Math.min(4, cores.intdiv(2)))
+
+def isWantedProject = { p ->
+    modules.isEmpty() || modules.any { m -> p.path == m || p.path == ":$m" || p.name == m }
+}
+
+def matchesFlavor = { String lower -> flavor == null || lower.contains(flavor) }
+
+def isUnitTest = { String name ->
+    def lower = name.toLowerCase()
+    // Android: test<Flavor><BuildType>UnitTest. Solo el build type pedido.
+    if (lower.endsWith('unittest')) return lower.contains(variant) && matchesFlavor(lower)
+    // JVM y KMP: test, jvmTest, desktopTest, testAndroidHostTest...
+    return true
+}
+
+def isInstrumentedTest = { String name ->
+    def lower = name.toLowerCase()
+    lower.startsWith('connected') && lower.endsWith("${variant}androidtest") && matchesFlavor(lower)
+}
+
+gradle.projectsEvaluated {
+    def root = gradle.rootProject
+    def selected = []
+
+    root.allprojects.findAll(isWantedProject).each { p ->
+        if (mode == 'android') {
+            p.tasks.names.findAll(isInstrumentedTest).each { n -> selected << p.tasks.named(n) }
+        } else {
+            p.tasks.withType(Test).names.findAll(isUnitTest).each { n ->
+                def provider = p.tasks.named(n, Test)
+                provider.configure { Test t ->
+                    if (testFilter) {
+                        t.filter.includeTestsMatching(testFilter)
+                        t.filter.failOnNoMatchingTests = false
+                    }
+                    if (rerun) {
+                        t.outputs.upToDateWhen(Specs.SATISFIES_NONE)
+                        t.outputs.cacheIf(Specs.SATISFIES_NONE)
+                    }
+                    if (t.maxParallelForks == 1 && forks > 1) t.maxParallelForks = forks
+                }
+                selected << provider
+            }
+        }
+    }
+
+    if (selected.isEmpty()) {
+        def what = mode == 'android' ? "connected<Variant>AndroidTest (variant $variant)" : "tests JVM (variant $variant)"
+        throw new GradleException("ias test: no se encontraron tareas de $what" +
+            (modules ? " en los módulos ${modules.join(', ')}" : '') + '.')
+    }
+
+    root.tasks.register('iasTests') {
+        group = 'verification'
+        description = 'Ejecuta los tests seleccionados por ias test.'
+        dependsOn(selected)
+    }
+}

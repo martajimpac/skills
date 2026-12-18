@@ -1690,6 +1690,10 @@ switch ($Command.ToLowerInvariant()) {
     "plugins" {
         try { Invoke-PluginSelection -Arguments @($RemainingArgs | Where-Object { $_ }) } catch { Fail $_.Exception.Message }
     }
+    "test" {
+        & (Join-Path $PSScriptRoot 'ias-test.ps1') -Arguments @($RemainingArgs | Where-Object { $_ })
+        exit $LASTEXITCODE
+    }
     "update" {
         try { Invoke-Update } catch { Fail $_.Exception.Message }
     }
@@ -1713,6 +1717,8 @@ switch ($Command.ToLowerInvariant()) {
         Write-Host "  ias plugins [ruta] [--scope project|user|local] [--dry-run] [-y]"
         Write-Host "              Elige qué plugins de ia-skills instalar en Claude Code (general-mobile es obligatorio)."
         Write-Host "              Por defecto: proyecto de la carpeta actual, ámbito project."
+        Write-Host "  ias test [ruta] [--all|--android] [--module m] [--tests patrón] [--rerun]"
+        Write-Host "              Ejecuta rápido todos los tests del proyecto (Gradle o Flutter) y resume los fallos. Más: ias test --help"
         Write-Host "  ias status  Comprueba rutas configuradas"
         Write-Host "  ias help    Muestra esta ayuda"
     }
