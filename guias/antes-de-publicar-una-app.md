@@ -16,6 +16,15 @@ Lista de cosas que repasar antes de subir una versión a Google Play o al App St
 - [ ] `gradlew lintRelease` sin errores; revisa los avisos de seguridad y de rendimiento.
 - [ ] No queda código de depuración: logs con datos personales, `TODO` críticos, pantallas o menús de debug, URLs de entornos de prueba, datos de login precargados (solo en el source set `debug`).
 - [ ] `BuildConfig.DEBUG` y los flags de funcionalidades tienen el valor de producción.
+- [ ] **No se traga ninguna `CancellationException`**: en las corrutinas, los `catch (e: Exception)`, `catch (e: Throwable)` y `runCatching { }` también capturan la cancelación; si no se relanza, la corrutina sigue viva al salir de la pantalla o al cancelar una búsqueda (trabajo y llamadas de más, estados que llegan tarde, fugas). Búscalos y relánzala:
+
+  ```kotlin
+  try { repository.load() }
+  catch (e: CancellationException) { throw e }
+  catch (e: Exception) { _state.value = UiState.Error(e) }
+  ```
+
+  Con `runCatching`, usa un helper que relance la cancelación (o `ensureActive()` en el `onFailure`). Búsqueda rápida: `git grep -n -E "catch \(e: (Exception|Throwable)\)|runCatching"`.
 - [ ] **No hay contraseñas ni secretos hardcodeados**: ni contraseñas de prueba, ni claves de API, ni tokens, ni la contraseña del keystore en `build.gradle(.kts)`. Búscalos antes de publicar:
 
   ```bash
